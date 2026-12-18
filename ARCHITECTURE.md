@@ -239,10 +239,12 @@ pressing either key removes nothing (E5).
 - D11. A value written from outside (the element's value differs from
   `state.formatted` with no transaction open) is read with the text reader and
   clears the history. A getter reads it and leaves the element as it is until
-  `sync()`. `beforeinput` and `compositionstart` also write the formatted value
-  back, with the selection mapped to the same characters, before the browser
-  applies the edit, so that edit runs on formatted text like any other
-  (`412` written from outside, then `3` typed at its end, gives `+48 412 3`).
+  `sync()`. An edit that begins on such a value is attributed against that
+  unformatted text (D4, D5) with its offsets mapped to the same characters of
+  the state, and its fallback is the text reader over the whole value (`412`
+  written from outside, then `3` typed at its end, gives `+48 412 3`). Nothing
+  is written during `beforeinput`: WebKit drops the edit in progress when the
+  value changes there (measured with Playwright WebKit in CI).
   Getters also read the element's selection into `state.selection` while the
   field has focus.
 - D12. Form reset: a `reset` listener on the element's document and on its root

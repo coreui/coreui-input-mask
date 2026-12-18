@@ -30,6 +30,7 @@ type Transaction = {
   type: string
   start: number
   end: number
+  foreign?: string
   event?: InputEvent
   composing?: boolean
 }
@@ -184,20 +185,24 @@ export function createMask(
   const begin = (type: string, event?: InputEvent) => {
     open = undefined
 
-    if (element.value !== state.formatted) {
-      const { value } = element
-      const first = createState(mask, value, element.selectionStart ?? value.length)
-      const end = createState(mask, value, element.selectionEnd ?? value.length).selection.start
+    const { value } = element
+    const start = element.selectionStart ?? value.length
+    const end = element.selectionEnd ?? start
+    const foreign = value === state.formatted ? undefined : value
 
+    if (foreign === undefined) {
+      readSelection()
+    } else {
       clearHistory()
-      write(applyEdit(mask, first, { type: 'select', start: first.selection.start, end }), false)
+      state = applyEdit(mask, createState(mask, value, start), {
+        type: 'select',
+        start: createState(mask, value, start).selection.start,
+        end: createState(mask, value, end).selection.start
+      })
     }
 
-    const start = element.selectionStart ?? state.formatted.length
-
-    readSelection()
     open = {
- type, start, end: element.selectionEnd ?? start, event
+ type, start, end, foreign, event
 }
   }
 
@@ -207,17 +212,20 @@ export function createMask(
     write(next, false)
   }
 
-  const resolve = (base: MaskState, { type, start, end }: Transaction): MaskState => {
+  const resolve = (base: MaskState, { type, start, end, foreign }: Transaction): MaskState => {
     const { value } = element
+    const previous = foreign ?? base.formatted
     const caret = element.selectionEnd ?? value.length
+    const at = (offset: number) =>
+      foreign === undefined ? offset : createState(mask, foreign, offset).selection.start
     const select = (from: number, to: number) =>
-      applyEdit(mask, base, { type: 'select', start: from, end: to })
+      applyEdit(mask, base, { type: 'select', start: at(from), end: at(to) })
 
     if (type.startsWith('delete')) {
-      const range = start === end ? removedRange(base.formatted, value, caret) : { start, end }
+      const range = start === end ? removedRange(previous, value, caret) : { start, end }
 
-      if (range && spliced(base.formatted, value, range.start, range.end) === '') {
-        if (rawIndex(mask, base.raw, range.start) === rawIndex(mask, base.raw, range.end)) {
+      if (range && spliced(previous, value, range.start, range.end) === '') {
+        if (rawIndex(mask, base.raw, at(range.start)) === rawIndex(mask, base.raw, at(range.end))) {
           return start === end ?
             applyEdit(mask, base, {
                 type: type.includes('Forward') ? 'deleteForward' : 'deleteBackward'
@@ -230,14 +238,14 @@ export function createMask(
         return next.raw === base.raw ? base : next
       }
     } else if (type.startsWith('insert') && type !== 'insertReplacementText') {
-      const text = spliced(base.formatted, value, start, end)
+      const text = spliced(previous, value, start, end)
 
       if (text !== undefined) {
         return applyEdit(mask, base, { type: PASTE.has(type) ? 'paste' : 'insert', text })
       }
     }
 
-    return base.raw === '' ?
+    return foreign !== undefined || base.raw === '' ?
       createState(mask, value, caret) :
       createStateFromFormatted(mask, value, caret)
   }
