@@ -72,6 +72,10 @@ placeholder character must not be one the mask accepts (`0` for digits). A
 partly filled field holds the guide in its value: check `complete` before you
 use it.
 
+With VoiceOver the guide makes typing noisier: Safari reads the whole value
+with the guide after every key, Chromium announces each character as a replaced
+selection. Leave it off where that matters.
+
 ## Behavior in short
 
 - The field stays empty until the user types: fixed characters appear together
@@ -99,8 +103,9 @@ The full contract, rule by rule, is in [ARCHITECTURE.md](ARCHITECTURE.md).
 - A token holds one Unicode code point. Characters built from several (a base
   letter plus a combining mark, most emoji sequences) are not accepted as one.
 - Tested in Chromium and Firefox with real key events, and in Chromium with an
-  IME composition; WebKit runs in CI. Safari on a device, Android keyboards,
-  IME composition outside Chromium and screen readers have not been tested yet.
+  IME composition; WebKit runs in CI. VoiceOver on macOS was checked once in
+  Chromium and Safari. Safari on iOS, Android keyboards, IME composition
+  outside Chromium and other screen readers have not been tested yet.
 
 ## Development
 

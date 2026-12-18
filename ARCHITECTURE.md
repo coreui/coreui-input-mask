@@ -325,5 +325,12 @@ default.
   on the clipboard and in a submitted form. `complete` tells whether it is
   finished. A `maxlength` shorter than the full mask makes the browser refuse
   characters before the mask sees them.
-- Not measured: what screen readers say for the guide characters in the value
-  (VoiceOver was not running in the session that wrote this rule).
+- G8. Screen readers, measured once with VoiceOver on macOS 14 (Chromium 161,
+  Safari 17.6): with the guide every keystroke is read differently from a plain
+  field. Safari reads the whole value with the guide after each key; Chromium
+  reads "selection replaced" plus the character, and after Backspace names the
+  guide character that came back instead of the removed one. Without the guide
+  typing reads as in a plain field until the library rewrites the value (the
+  character that brings a separator, a rejected character, Backspace over a
+  separator). The guide stays off by default for this reason. Not measured:
+  how the guide characters are pronounced, NVDA, JAWS, TalkBack, iOS.
