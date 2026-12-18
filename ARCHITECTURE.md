@@ -222,6 +222,12 @@ pressing either key removes nothing (E5).
   Driven in the suite only in Chromium, through the DevTools protocol. Not
   measured: the order of the last `input` and `compositionend` in Safari and
   on Android keyboards.
+- D6a. `setValue`, `setRaw` and `update` called while a composition is open are
+  held until `compositionend` has been reconciled with the mask and selection
+  the composition began with. Then the held `update` calls run in order and
+  the last held value write is applied, unless a write was made during the
+  reconciliation itself (from `onValueChange`), which wins. `destroy()` drops
+  what is held.
 - D7. A correction of a user edit is written through the `value` setter of the
   element's prototype, not the element's own property, so React's tracker on the
   element still holds the value from before the edit and React fires
@@ -361,3 +367,54 @@ default.
   character that brings a separator, a rejected character, Backspace over a
   separator). The guide stays off by default for this reason. Not measured:
   how the guide characters are pronounced, NVDA, JAWS, TalkBack, iOS.
+
+## 9. React adapter (`@coreui/react-input-mask`)
+
+A hook over `createMask`. It holds no masking logic and no state that changes
+while the user types.
+
+```tsx
+const { ref } = useInputMask({ mask: '+48 000 000 000', onValueChange, onReject })
+
+<input ref={ref} />
+<CFormInput ref={ref} />
+```
+
+- A1. **Attach.** `ref` is a stable callback ref that returns nothing. A node
+  resolves to an input (A9) and gets `createMask`; `null` destroys the instance.
+  Nothing touches the DOM during render. StrictMode ends with one instance and
+  one callback per edit.
+- A2. **Options.** `mask`, `tokens` and `maskPlaceholder` are compared by
+  identity after each commit; a change calls `update()` with all three (so an
+  option that is gone is removed). An inline `tokens` object is a new identity
+  on every render: keep it outside the component. `onValueChange` and
+  `onReject` are those of the latest committed render and updating them touches
+  nothing.
+- A3. **Uncontrolled.** The value belongs to the DOM; the initial value is the
+  input's `defaultValue`, formatted at attach (D14). The hook causes no render.
+- A4. **Controlled input.** There is no controlled option on the hook: a
+  controlled field is React's own, holding the text the field displays.
+  `value={text}` with `onChange` storing `event.currentTarget.value`; the raw
+  value comes from `onValueChange` and is kept separately. An accepted edit
+  reaches `onChange` with the formatted text (D7); a rejected character does
+  not call `onChange`; a parent that does not store the text gets its value put
+  back by React, which the mask reads as a write from outside at the next edit
+  (D11), so the undo history is gone. Not supported: deriving `value` from the
+  raw value (`value={format(raw, mask)}`), because React then writes the old
+  text over a composition in progress.
+- A8. **Server rendering.** The hook does nothing on the server. The page
+  passes a formatted default itself (`format()` needs no DOM); an unformatted
+  one is formatted at attach, after hydration.
+- A9. **Element resolution.** An `<input>` is used as it is. Another element is
+  searched for its first `input`. An object with an `input` property that is an
+  input (a component handle) uses that. Nothing found → no mask.
+  `resolveElement(node)` replaces the lookup. Checked with a native input, a
+  wrapping element, a handle and CoreUI's `CFormInput`; other libraries are not
+  checked.
+- A10. **The consumer's own ref** is composed by the consumer: the returned
+  `ref` is a function and can be called from another callback ref, which has to
+  be stable, because a new ref identity detaches and attaches again.
+- A11. The hook adds no props; every handler on the element stays the
+  consumer's. `onInputCapture` runs before the mask and sees the browser's text
+  before it is corrected.
+- A12. React 18 and 19; the suite runs on both in CI.
