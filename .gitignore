@@ -1,0 +1,9 @@
+.cache/
+.DS_Store
+.idea/
+.npmrc
+coverage/
+dist/
+node_modules/
+npm-debug.log*
+__screenshots__/
