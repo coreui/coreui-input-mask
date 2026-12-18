@@ -4,7 +4,6 @@ export type VueInputMaskOptions = InputMaskOptions & {
   resolveElement?: (target: unknown) => HTMLInputElement | null
 }
 
-type Tree = { el?: unknown; anchor?: unknown; component?: { subTree?: Tree } | null }
 type Applied = Pick<InputMaskOptions, 'mask' | 'tokens' | 'maskPlaceholder'>
 
 const SUPPORTED = [
@@ -27,26 +26,6 @@ const inputOf = (node: Node): HTMLInputElement | null => {
     element.querySelector<HTMLInputElement>(SUPPORTED)
 }
 
-const rootNodes = (target: unknown): Node[] => {
-  let tree = (target as { $?: { subTree?: Tree } } | null)?.$?.subTree
-
-  while (tree?.component?.subTree) {
-    tree = tree.component.subTree
-  }
-
-  const nodes: Node[] = []
-
-  for (let node = tree?.el; isNode(node); node = node.nextSibling) {
-    nodes.push(node)
-
-    if (!isNode(tree?.anchor) || node === tree.anchor) {
-      break
-    }
-  }
-
-  return nodes
-}
-
 export const resolveInput = (target: unknown): HTMLInputElement | null => {
   if (isNode(target)) {
     return (target as Element).localName === 'input' ?
@@ -54,15 +33,13 @@ export const resolveInput = (target: unknown): HTMLInputElement | null => {
       inputOf(target)
   }
 
-  for (const node of rootNodes(target)) {
-    const input = inputOf(node)
+  const { inputRef, $el } = (target ?? {}) as { inputRef?: unknown; $el?: unknown }
 
-    if (input) {
-      return input
-    }
+  if (isNode(inputRef)) {
+    return inputOf(inputRef)
   }
 
-  return null
+  return isNode($el) ? inputOf($el) : null
 }
 
 const applied = ({ mask, tokens, maskPlaceholder }: VueInputMaskOptions): Applied => ({

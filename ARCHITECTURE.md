@@ -490,11 +490,12 @@ useInputMask(field, { mask: '+48 000 000 000', onValueChange, onReject })
   not run it): use the composable.
 - V4. **Element resolution.** An `<input>` is used as it is. Another element is
   searched for its first input of a supported type (D1). A component instance
-  is resolved through the nodes it renders, from the first to the last one,
-  which for a component with several root nodes (CoreUI's `CFormInput` without
-  a floating label) are read from Vue's internal `subTree` (`el` and `anchor`):
-  the public instance does not say where such a component ends. A root input of
-  another type is passed over. Nothing found → no mask. `resolveElement(target)` replaces the lookup.
+  is resolved through what it makes public: the input it exposes as `inputRef`,
+  otherwise its root element. A component that renders several root nodes and
+  exposes nothing (CoreUI's `CFormInput` of the 5.x line without a floating
+  label) has no element to start from: put the ref on an element around it or
+  pass `resolveElement(target)`, which replaces the lookup. Vue's internals are
+  not read. Nothing found → no mask.
 - V5. **`v-model`.** The model holds the text the field displays; the raw value
   comes from `onValueChange`. The mask's listeners run in the capture phase on
   the input, before Vue's, so the model receives the formatted text, on a

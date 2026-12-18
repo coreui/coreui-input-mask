@@ -222,42 +222,65 @@ describe('useInputMask', () => {
     ])
   })
 
-  it('V4 does not reach past the nodes of a component that renders no input', async () => {
-    const NoInput = defineComponent(() => () => [h('span', 'a'), h('span', 'b')])
+  it('V4 takes the input a component exposes as inputRef and leaves a component with several roots and nothing exposed alone', async () => {
+    const Exposing = defineComponent((_props, { expose }) => {
+      const inputRef = ref<HTMLInputElement | null>(null)
+
+      expose({ inputRef })
+
+      return () => [
+        h('label', 'Code'),
+        h('input', { ref: inputRef, value: '12' }),
+        h('small', 'hint')
+      ]
+    })
+    const Silent = defineComponent(() => () => [h('label', 'Code'), h('input', { value: '34' })])
     const host = await mount(
       defineComponent(() => {
-        const component = ref(null)
+        const exposing = ref(null)
+        const silent = ref(null)
 
-        useInputMask(component, { mask: '0-0' })
+        useInputMask(exposing, { mask: '0-0' })
+        useInputMask(silent, { mask: '0-0' })
 
-        return () => [h(NoInput, { ref: component }), h('input', { value: '12' })]
+        return () => [
+          h(Exposing, { ref: exposing }),
+          h(Silent, { ref: silent }),
+          h('input', { value: '56' })
+        ]
       })
     )
 
-    expect(host.querySelector('input')!.value).toBe('12')
+    expect([...host.querySelectorAll('input')].map(input => input.value)).toEqual([
+      '1-2',
+      '34',
+      '56'
+    ])
   })
 
-  it('V4 masks a CoreUI CFormInput with several root nodes and with a floating label', async () => {
+  it('V4 masks a CoreUI CFormInput through a wrapper, through resolveElement and, with a floating label, through its ref', async () => {
     const host = await mount(
       defineComponent(() => {
-        const plain = ref(null)
+        const wrapper = ref<HTMLElement | null>(null)
+        const byId = ref(null)
         const floating = ref(null)
 
-        useInputMask(plain, { mask: PHONE })
+        useInputMask(wrapper, { mask: PHONE })
+        useInputMask(byId, {
+          mask: '00/00',
+          resolveElement: () => document.querySelector('#by-id')
+        })
         useInputMask(floating, { mask: '00-00' })
 
         return () => [
-          h('input', { class: 'before' }),
-          h(CFormInput, { ref: plain, label: 'Phone', text: 'Nine digits' }),
-          h('input', { class: 'between' }),
+          h('div', { ref: wrapper }, [h(CFormInput, { label: 'Phone', text: 'Nine digits' })]),
+          h(CFormInput, { ref: byId, id: 'by-id', label: 'Date' }),
           h(CFormInput, { ref: floating, floatingLabel: 'Code' }),
           h('input', { class: 'after' })
         ]
       })
     )
-    const inputs = [...host.querySelectorAll('input')] as HTMLInputElement[]
-    const [before, phone, between, code, after] = inputs as [
-      HTMLInputElement,
+    const [phone, date, code, after] = [...host.querySelectorAll('input')] as [
       HTMLInputElement,
       HTMLInputElement,
       HTMLInputElement,
@@ -265,13 +288,16 @@ describe('useInputMask', () => {
     ]
 
     await type(phone, '123456789')
+    await type(date, '1234')
     await type(code, '1234')
+    await type(after, 'x')
 
-    for (const other of [before, between, after]) {
-      await type(other, 'x')
-    }
-
-    expect(inputs.map(input => input.value)).toEqual(['x', '+48 123 456 789', 'x', '12-34', 'x'])
+    expect([phone.value, date.value, code.value, after.value]).toEqual([
+      '+48 123 456 789',
+      '12/34',
+      '12-34',
+      'x'
+    ])
     expect(phone.classList.contains('form-control')).toBe(true)
   })
 
@@ -310,16 +336,17 @@ describe('useInputMask', () => {
     const text = ref('')
     const host = await mount(
       defineComponent(() => {
-        const field = ref(null)
+        const field = ref<HTMLElement | null>(null)
 
         useInputMask(field, { mask: PHONE })
 
         return () =>
-          h(CFormInput, {
-            ref: field,
-            modelValue: text.value,
-            'onUpdate:modelValue': (value: string) => (text.value = value)
-          })
+          h('div', { ref: field }, [
+            h(CFormInput, {
+              modelValue: text.value,
+              'onUpdate:modelValue': (value: string) => (text.value = value)
+            })
+          ])
       })
     )
     const input = host.querySelector('input')!
@@ -379,18 +406,14 @@ describe('useInputMask', () => {
   })
 
   it('V1 follows the input when the component it sits in replaces it', async () => {
-    const floating = ref(false)
+    const second = ref(false)
     const host = await mount(
       defineComponent(() => {
-        const field = ref(null)
+        const field = ref<HTMLElement | null>(null)
 
         useInputMask(field, { mask: '00-00' })
 
-        return () =>
-          h(CFormInput, {
-            ref: field,
-            ...(floating.value ? { floatingLabel: 'Code' } : { label: 'Code' })
-          })
+        return () => h('label', { ref: field }, [h('input', { key: second.value ? 'two' : 'one' })])
       })
     )
 
@@ -398,7 +421,7 @@ describe('useInputMask', () => {
 
     expect(host.querySelector('input')!.value).toBe('12-34')
 
-    floating.value = true
+    second.value = true
     await nextTick()
     await nextTick()
     await type(host.querySelector('input')!, '5678x')
@@ -655,22 +678,25 @@ describe('after review', () => {
     expect(input.value).toBe('1234x')
   })
 
-  it('V4 passes over a root input of a type that cannot be masked', async () => {
-    const Pair = defineComponent(() => () => [
-      h('input', { type: 'hidden', value: '9' }),
-      h('input', { value: '1234' })
-    ])
+  it('V4 passes over an exposed inputRef of a type that cannot be masked', async () => {
+    const Hidden = defineComponent((_props, { expose }) => {
+      const inputRef = ref<HTMLInputElement | null>(null)
+
+      expose({ inputRef })
+
+      return () => h('input', { ref: inputRef, type: 'hidden', value: '1234' })
+    })
     const host = await mount(
       defineComponent(() => {
         const component = ref(null)
 
         useInputMask(component, { mask: '00-00' })
 
-        return () => h(Pair, { ref: component })
+        return () => h(Hidden, { ref: component })
       })
     )
 
-    expect([...host.querySelectorAll('input')].map(input => input.value)).toEqual(['9', '12-34'])
+    expect(host.querySelector('input')!.value).toBe('1234')
   })
 
   it('V5 keeps the model and the raw value in step after a new mask and a value written by the model', async () => {

@@ -26,10 +26,20 @@ useInputMask(field, {
 </template>
 ```
 
-`field` may hold an input, an element that contains one, or a component:
+`field` may hold an input, an element that contains one, or a component. A
+component is resolved through the input it exposes as `inputRef`, otherwise
+through its root element. A component that renders several root nodes and
+exposes nothing, such as `CFormInput` from `@coreui/vue` 5 without a floating
+label, needs an element around it or `resolveElement`:
 
 ```vue
-<CFormInput ref="field" label="Phone" />
+<div ref="field">
+  <CFormInput label="Phone" />
+</div>
+```
+
+```js
+useInputMask(field, { mask, resolveElement: () => document.querySelector('#phone') })
 ```
 
 The options are those of `createMask` (`mask`, `tokens`, `maskPlaceholder`,
@@ -54,7 +64,7 @@ import { vInputMask } from '@coreui/vue-input-mask'
 
 On a component the directive applies to its root element. A component with
 several root nodes, such as `CFormInput` without a floating label, cannot take
-a directive: use the composable there.
+a directive: put it on an element around the component.
 
 ## v-model
 
