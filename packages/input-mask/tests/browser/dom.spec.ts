@@ -562,6 +562,18 @@ describe('writes from outside', () => {
     expect(caret(input)).toEqual([9, 9])
   })
 
+  it('D11 keeps a value written from outside when the character typed after it is rejected', async () => {
+    const { input, mask } = setup()
+
+    input.value = '412'
+    input.focus()
+    input.setSelectionRange(3, 3)
+    await userEvent.keyboard('x')
+
+    expect(mask.raw).toBe('412')
+    expect(input.value).toBe('+48 412')
+  })
+
   it('D11 edits a value written from outside at the caret the user had in it', async () => {
     const { input } = setup()
 
