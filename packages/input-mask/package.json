@@ -1,0 +1,55 @@
+{
+  "name": "@coreui/input-mask",
+  "description": "Headless input masking for native inputs and any component library",
+  "version": "0.0.0",
+  "keywords": [
+    "coreui",
+    "input-mask",
+    "mask",
+    "input",
+    "format",
+    "headless"
+  ],
+  "homepage": "https://coreui.io",
+  "bugs": {
+    "url": "https://github.com/coreui/coreui-input-mask/issues"
+  },
+  "author": "The CoreUI Team (https://github.com/orgs/coreui/people)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/coreui/coreui-input-mask.git",
+    "directory": "packages/input-mask"
+  },
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "rimraf dist && tsc --project tsconfig.build.json",
+    "size": "node build/size.mjs",
+    "test": "npm-run-all typecheck build test-types test-unit test-browser",
+    "test-browser": "vitest run --project browser",
+    "test-types": "tsc --project tests/types/tsconfig.node16.json && tsc --project tests/types/tsconfig.bundler.json",
+    "test-unit": "vitest run --project unit",
+    "typecheck": "tsc --project tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@vitest/browser-playwright": "^5.1.2",
+    "esbuild": "^0.28.2",
+    "fast-check": "^5.0.1",
+    "npm-run-all": "^4.1.5",
+    "playwright": "^1.66.1",
+    "rimraf": "^6.0.1",
+    "vitest": "^5.1.2"
+  }
+}
