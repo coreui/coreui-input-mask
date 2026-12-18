@@ -223,13 +223,20 @@ pressing either key removes nothing (E5).
   `onChange`. A silent write (`setValue`, `setRaw`, `update`, `sync`, reset,
   initialization) goes through the element's own property, so the tracker
   follows it. No descriptor is replaced.
-- D8. A rejected edit restores the previous value and selection; `onChange` is
+- D8. A rejected edit restores the previous value and selection; `onValueChange` is
   not called.
 - D3a. The selection is written only while the field has focus (Safari moves
   focus on `setSelectionRange`).
-- D9. `onChange(state)` is called once per user edit, undo or redo that changes
-  `raw`, after the element holds the new value. It is not called for `setValue`, `setRaw`, `update`, initialization or
-  a form reset.
+- D9. `onValueChange(state)` is called once per user edit, undo or redo that
+  changes `raw`, after the element holds the new value. It is not called for
+  `setValue`, `setRaw`, `update`, initialization or a form reset.
+- D9a. `onReject(text, state)` is called once when an insertion the adapter
+  could attribute (D4) is rejected as a whole (E2), with the text the browser
+  inserted, after the previous value is restored. It is not called for a paste
+  of which a part was accepted, for a replacement that leaves `raw` as it was,
+  for a rejected removal (E8), for a whole-value read, or while a composition
+  is open. The library announces nothing itself: a rejected character is silent
+  for VoiceOver in Chromium (G8), and this callback is where a page can say so.
 - D10. Undo and redo: `beforeinput` with `historyUndo` / `historyRedo` is
   cancelled and served from H1; so is Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z and Ctrl+Y on
   `keydown`, because the browser sends no `historyUndo` when its own stack is
@@ -297,7 +304,7 @@ tokens accept and is no longer than the slots (`0400` or `0400-` with `12` →
 Optional guide that stays visible while the user types: `12/3_/____`. Off by
 default.
 
-- G1. Option `placeholder: string`. One code point stands for every empty token
+- G1. Option `maskPlaceholder: string`. One code point stands for every empty token
   slot (`'_'`); a longer string gives one code point per slot of the pattern,
   fixed characters included, and only the ones at token slots are used
   (`'dd/mm/yyyy'` for `00/00/0000`). Any other length throws `TypeError`.

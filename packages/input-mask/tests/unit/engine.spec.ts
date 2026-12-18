@@ -256,39 +256,39 @@ describe('edits', () => {
 })
 
 describe('placeholder', () => {
-  const DATE = compileMask('00/00/0000', { placeholder: '_' })
+  const DATE = compileMask('00/00/0000', { maskPlaceholder: '_' })
 
   it('G1 uses one character for every empty slot, or one per pattern character', () => {
     expect(format('123', DATE)).toBe('12/3_/____')
-    expect(format('123', compileMask('00/00/0000', { placeholder: 'dd/mm/yyyy' }))).toBe(
+    expect(format('123', compileMask('00/00/0000', { maskPlaceholder: 'dd/mm/yyyy' }))).toBe(
       '12/3m/yyyy'
     )
-    expect(format('1', compileMask('0\\0-0', { placeholder: 'a0-b' }))).toBe('10-b')
+    expect(format('1', compileMask('0\\0-0', { maskPlaceholder: 'a0-b' }))).toBe('10-b')
   })
 
   it('G1 throws for a placeholder that is neither one character nor as long as the pattern', () => {
-    expect(() => compileMask('00/00/0000', { placeholder: 'dd/mm' })).toThrow(TypeError)
-    expect(() => compileMask('0\\0-0', { placeholder: 'a\\0-b' })).toThrow(TypeError)
+    expect(() => compileMask('00/00/0000', { maskPlaceholder: 'dd/mm' })).toThrow(TypeError)
+    expect(() => compileMask('0\\0-0', { maskPlaceholder: 'a\\0-b' })).toThrow(TypeError)
   })
 
   it('G2 throws for a placeholder character its slot accepts', () => {
-    expect(() => compileMask('0000 0000', { placeholder: '0' })).toThrow(TypeError)
-    expect(() => compileMask('00 aa', { placeholder: '__ _x' })).toThrow(TypeError)
-    expect(() => compileMask('00 aa', { placeholder: 'xx __' })).toThrow(TypeError)
-    expect(() => compileMask('00aa', { placeholder: '__01' })).toThrow(TypeError)
-    expect(() => compileMask('00 aa', { placeholder: '## __' })).not.toThrow()
+    expect(() => compileMask('0000 0000', { maskPlaceholder: '0' })).toThrow(TypeError)
+    expect(() => compileMask('00 aa', { maskPlaceholder: '__ _x' })).toThrow(TypeError)
+    expect(() => compileMask('00 aa', { maskPlaceholder: 'xx __' })).toThrow(TypeError)
+    expect(() => compileMask('00aa', { maskPlaceholder: '__01' })).toThrow(TypeError)
+    expect(() => compileMask('00 aa', { maskPlaceholder: '## __' })).not.toThrow()
   })
 
   it('G3 shows the guide only when something is typed and drops it when the mask is complete', () => {
     expect(format('', DATE)).toBe('')
     expect(format('1', DATE)).toBe('1_/__/____')
     expect(format('12345678', DATE)).toBe('12/34/5678')
-    expect(format('1', compileMask('00 kg', { placeholder: '_' }))).toBe('1_ kg')
+    expect(format('1', compileMask('00 kg', { maskPlaceholder: '_' }))).toBe('1_ kg')
   })
 
   it('G5 reads its own partly filled value back, also when a fixed character further on is one a slot accepts', () => {
-    const weight = compileMask('aa 00 kg', { placeholder: '_' })
-    const code = compileMask('0040', { placeholder: '_' })
+    const weight = compileMask('aa 00 kg', { maskPlaceholder: '_' })
+    const code = compileMask('0040', { maskPlaceholder: '_' })
 
     expect(format('b', weight)).toBe('b_ __ kg')
     expect(unformat('b_ __ kg', weight)).toBe('b')
@@ -339,7 +339,8 @@ const MASKS = [
   'aa 00 kg|__ ## kg'
 ]
 const parse = (entry: string) => entry.split('|') as [string, string | undefined]
-const compile = (entry: string) => compileMask(parse(entry)[0], { placeholder: parse(entry)[1] })
+const compile = (entry: string) =>
+  compileMask(parse(entry)[0], { maskPlaceholder: parse(entry)[1] })
 const TEXT = fc.string({ unit: fc.constantFrom(...'0123456789ab+/ -()x𐐀'), maxLength: 20 })
 const TOKENS = new Set(['0', 'a', '*'])
 

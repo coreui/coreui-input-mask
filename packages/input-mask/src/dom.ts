@@ -11,7 +11,8 @@ import {
 
 export type InputMaskOptions = MaskOptions & {
   mask: string
-  onChange?: (state: MaskState) => void
+  onValueChange?: (state: MaskState) => void
+  onReject?: (text: string, state: MaskState) => void
 }
 
 export type InputMask = {
@@ -100,7 +101,9 @@ export function createMask(
 
   const setValue = nativeSetter(element)
   let mask: Mask
-  let onChange: InputMaskOptions['onChange']
+  let onValueChange: InputMaskOptions['onValueChange']
+  let onReject: InputMaskOptions['onReject']
+  let rejected = ''
   let state: MaskState
   const past: Snapshot[] = []
   const future: Snapshot[] = []
@@ -114,7 +117,8 @@ export function createMask(
     const config = typeof next === 'string' ? { mask: next } : next
 
     mask = compileMask(config.mask, config)
-    onChange = config.onChange
+    onValueChange = config.onValueChange
+    onReject = config.onReject
   }
 
   const focused = () => (element.getRootNode() as Document | ShadowRoot).activeElement === element
@@ -202,8 +206,12 @@ export function createMask(
     }
 
     open = {
- type, start, end, foreign, event
-}
+      type,
+      start,
+      end,
+      foreign,
+      event
+    }
   }
 
   const silent = (next: MaskState) => {
@@ -241,7 +249,11 @@ export function createMask(
       const text = spliced(previous, value, start, end)
 
       if (text !== undefined) {
-        return applyEdit(mask, base, { type: PASTE.has(type) ? 'paste' : 'insert', text })
+        const next = applyEdit(mask, base, { type: PASTE.has(type) ? 'paste' : 'insert', text })
+
+        rejected = next === base ? text : ''
+
+        return next
       }
     }
 
@@ -252,7 +264,11 @@ export function createMask(
 
   const reconcile = (record?: Transaction) => {
     const before = state
+
+    rejected = ''
+
     const next = resolve(before, record ?? { type: '', start: 0, end: 0 })
+    const text = rejected
 
     open = undefined
 
@@ -266,7 +282,9 @@ export function createMask(
     write(next, true)
 
     if (next.raw !== before.raw) {
-      onChange?.(state)
+      onValueChange?.(state)
+    } else if (text) {
+      onReject?.(text, state)
     }
   }
 
@@ -281,7 +299,7 @@ export function createMask(
     to.push({ raw: before.raw, selection: before.selection })
     dirty = true
     write(createStateFromRaw(mask, snapshot.raw, snapshot.selection), true)
-    onChange?.(state)
+    onValueChange?.(state)
     dispatching = true
     element.dispatchEvent(new InputEvent('input', { bubbles: true, inputType }))
     dispatching = false

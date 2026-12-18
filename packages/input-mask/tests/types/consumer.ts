@@ -14,7 +14,8 @@ declare const input: HTMLInputElement
 const mask: InputMask = createMask(input, {
   mask: 'AA 0000',
   tokens: { A: { test: /[A-Z]/, transform: char => char.toUpperCase() } },
-  onChange: state => [state.raw satisfies string, state.complete satisfies boolean]
+  onValueChange: state => [state.raw satisfies string, state.complete satisfies boolean],
+  onReject: (text, state) => [text satisfies string, state.raw satisfies string]
 })
 const compiled = compileMask('00-00')
 const state: MaskState = applyEdit(compiled, createState(compiled, '12'), {

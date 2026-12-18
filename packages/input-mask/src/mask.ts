@@ -2,7 +2,7 @@ export type TokenDefinition = RegExp | { test: RegExp; transform: (char: string)
 
 export type MaskOptions = {
   tokens?: Record<string, TokenDefinition>
-  placeholder?: string
+  maskPlaceholder?: string
 }
 
 export type Token = {
@@ -39,7 +39,7 @@ const stateless = (test: RegExp) => new RegExp(test.source, test.flags.replace(/
 export function compileMask(pattern: string, options: MaskOptions = {}): Mask {
   const definitions = { ...DEFAULT_TOKENS, ...options.tokens }
   const tokens: Token[] = []
-  const guide = [...(options.placeholder ?? '')]
+  const guide = [...(options.maskPlaceholder ?? '')]
   let literals: string[] = []
   let escaped = false
   let slot = 0

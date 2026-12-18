@@ -32,7 +32,7 @@ const setup = (
   }
 
   const config = typeof options === 'string' ? { mask: options } : options
-  const mask = createMask(input, { ...config, onChange: state => changes.push(state) })
+  const mask = createMask(input, { ...config, onValueChange: state => changes.push(state) })
 
   return {
     form,
@@ -124,6 +124,35 @@ describe('typing', () => {
     await fill(input, '12')
 
     expect(seen).toEqual(['+48 1', '+48 12'])
+  })
+
+  it('D9a reports a rejected character once and nothing for an accepted one or a partly accepted paste', async () => {
+    const input = document.createElement('input')
+    const other = document.createElement('input')
+    const rejected: string[] = []
+
+    document.body.append(input, other)
+    createMask(input, {
+      mask: '000',
+      onReject: (text, state) => rejected.push(`${text}|${state.raw}`)
+    })
+    await fill(input, '1x')
+
+    expect(rejected).toEqual(['x|1'])
+
+    other.value = '2a3b'
+    other.focus()
+    other.select()
+    await userEvent.copy()
+    input.focus()
+    await userEvent.paste()
+
+    expect(input.value).toBe('123')
+    expect(rejected).toEqual(['x|1'])
+
+    await userEvent.keyboard('9')
+
+    expect(rejected).toEqual(['x|1', '9|123'])
   })
 
   it('E2 keeps a selected range when the typed character is rejected', async () => {
@@ -727,7 +756,7 @@ describe('lifecycle', () => {
 
   it('D2 returns the same instance for the same element and reports each edit once', async () => {
     const { input, mask, changes } = setup()
-    const again = createMask(input, { mask: PHONE, onChange: state => changes.push(state) })
+    const again = createMask(input, { mask: PHONE, onValueChange: state => changes.push(state) })
 
     await fill(input, '1')
 

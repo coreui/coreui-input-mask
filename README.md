@@ -26,7 +26,8 @@ With options:
 const mask = createMask(input, {
   mask: 'AA 0000',
   tokens: { A: { test: /[A-Z]/, transform: char => char.toUpperCase() } },
-  onChange: state => console.log(state.raw, state.complete)
+  onValueChange: state => console.log(state.raw, state.complete),
+  onReject: text => announce(`${text} is not allowed here`)
 })
 
 mask.setValue('+48 123 456 789') // formatted or unformatted text
@@ -58,12 +59,12 @@ unformat('+48 123 456 789', '+48 000 000 000') // '123456789'
 
 ## Placeholder
 
-Off by default. With `placeholder`, the rest of the mask stays visible while the
+Off by default. With `maskPlaceholder`, the rest of the mask stays visible while the
 user types:
 
 ```js
-createMask(input, { mask: '00/00/0000', placeholder: '_' })          // 12/3_/____
-createMask(input, { mask: '00/00/0000', placeholder: 'dd/mm/yyyy' }) // 12/3m/yyyy
+createMask(input, { mask: '00/00/0000', maskPlaceholder: '_' })          // 12/3_/____
+createMask(input, { mask: '00/00/0000', maskPlaceholder: 'dd/mm/yyyy' }) // 12/3m/yyyy
 ```
 
 The field is still empty until the first character, so `required` keeps
@@ -91,7 +92,9 @@ selection. Leave it off where that matters.
   `48123456789` and `tel: 123-456-789` give the same value.
 - Undo and redo are the library's own (100 steps), because a script that writes
   to `value` breaks the browser's history.
-- `input` and `change` events stay native; `onChange` reports each accepted
+- A rejected character is silent for some screen readers; `onReject` tells the
+  page so it can say why.
+- `input` and `change` events stay native; `onValueChange` reports each accepted
   edit once and is not called for `setValue`, `setRaw` or `update`.
 
 The full contract, rule by rule, is in [ARCHITECTURE.md](ARCHITECTURE.md).

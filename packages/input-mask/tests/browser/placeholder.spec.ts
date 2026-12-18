@@ -20,7 +20,7 @@ const setup = (attributes: Record<string, string> = {}) => {
     form,
     input,
     other,
-    mask: createMask(input, { mask: '00/00/0000', placeholder: '_' })
+    mask: createMask(input, { mask: '00/00/0000', maskPlaceholder: '_' })
   }
 }
 
@@ -200,7 +200,7 @@ describe('placeholder', () => {
 
     expect(input.value).toBe('12')
 
-    mask.update({ mask: '00/00/0000', placeholder: 'dd/mm/yyyy' })
+    mask.update({ mask: '00/00/0000', maskPlaceholder: 'dd/mm/yyyy' })
 
     expect(input.value).toBe('12/mm/yyyy')
   })
