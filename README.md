@@ -5,8 +5,8 @@ behavior to an `<input>` you already have: no wrapper component, no extra DOM,
 no CSS, no dependencies.
 
 > Work in progress: not published to npm yet. The first release covers fixed
-> patterns, with a React hook and a Vue composable and directive. Numbers,
-> dates, dynamic masks and the Angular package come later.
+> patterns, with a React hook, a Vue composable and directive and an Angular
+> directive. Numbers, dates and dynamic masks come later.
 
 ## Usage
 
@@ -74,6 +74,19 @@ useInputMask(field, { mask: '+48 000 000 000' })
 ```
 
 See [packages/vue-input-mask](packages/vue-input-mask/README.md).
+
+## Angular
+
+```ts
+import { InputMaskDirective } from '@coreui/angular-input-mask'
+```
+
+```html
+<input cInputMask="+48 000 000 000" formControlName="phone" />
+<input [cInputMask]="{ mask: '00/00/0000', maskPlaceholder: '_' }" [(ngModel)]="date" />
+```
+
+See [packages/angular-input-mask](packages/angular-input-mask/README.md).
 
 ## Pattern
 

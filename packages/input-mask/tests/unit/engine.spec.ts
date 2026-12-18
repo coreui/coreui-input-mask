@@ -2,7 +2,7 @@ import { runInNewContext } from 'node:vm'
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import {
- applyEdit, compileMask, createState, format, unformat
+ applyEdit, compileMask, createState, createStateFromRaw, format, unformat
 } from '../../src/index.ts'
 import type { Edit, Mask, MaskState } from '../../src/index.ts'
 import { createStateFromFormatted, rawIndex } from '../../src/state.ts'
@@ -94,6 +94,15 @@ describe('state', () => {
   it('S2 reports complete when every slot is filled', () => {
     expect(createState(PHONE, '12345678').complete).toBe(false)
     expect(createState(PHONE, '123456789').complete).toBe(true)
+  })
+
+  it('R1 builds the state of a raw value without reading it as text', () => {
+    expect(createStateFromRaw(PHONE, '48123456789').formatted).toBe('+48 481 234 567')
+    expect(createState(PHONE, '48123456789').formatted).toBe('+48 123 456 789')
+    expect(createStateFromRaw(PHONE, '12x3').raw).toBe('123')
+    expect(
+      createStateFromRaw(PHONE, '123', { start: 5, end: 6, direction: 'forward' }).selection
+    ).toEqual({ start: 5, end: 6, direction: 'forward' })
   })
 })
 

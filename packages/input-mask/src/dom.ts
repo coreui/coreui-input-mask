@@ -518,7 +518,11 @@ export function createMask(
         const { raw } = current()
 
         configure(next)
-        silent(createStateFromRaw(mask, raw))
+
+        const fitted = createStateFromRaw(mask, raw)
+
+        silent(fitted)
+        state = { ...state, complete: fitted.complete }
       })
     },
     sync() {

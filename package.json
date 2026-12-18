@@ -6,6 +6,7 @@
   "author": "The CoreUI Team (https://github.com/orgs/coreui/people)",
   "type": "module",
   "workspaces": [
+    "packages/input-mask",
     "packages/*"
   ],
   "scripts": {
