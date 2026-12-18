@@ -115,6 +115,8 @@ export function createMask(
   let destroyed = false
   let config: InputMaskOptions | undefined
   let form: HTMLFormElement | null = null
+  let writes = 0
+  const queue: Array<{ write: boolean; run: () => void }> = []
 
   const configure = (next: string | InputMaskOptions) => {
     const merged: InputMaskOptions = {
@@ -213,8 +215,12 @@ export function createMask(
     }
 
     const record: Transaction = {
- type, start, end, foreign, event
-}
+      type,
+      start,
+      end,
+      foreign,
+      event
+    }
 
     open = record
     setTimeout(() => {
@@ -354,8 +360,30 @@ export function createMask(
     open!.composing = true
   }
 
+  const settled = (write: boolean, run: () => void) => {
+    if (open?.composing) {
+      queue.push({ write, run })
+    } else {
+      writes += Number(write)
+      run()
+    }
+  }
+
   const onCompositionEnd = () => {
+    const pending = queue.splice(0)
+    const before = writes
+
     reconcile(open)
+
+    for (const { write, run } of pending) {
+      if (!write) {
+        run()
+      }
+    }
+
+    if (writes === before) {
+      pending.findLast(({ write }) => write)?.run()
+    }
   }
 
   const onKeyDown = (event: KeyboardEvent) => {
@@ -451,16 +479,18 @@ export function createMask(
       return current()
     },
     setValue(text) {
-      silent(createState(mask, text))
+      settled(true, () => silent(createState(mask, text)))
     },
     setRaw(raw) {
-      silent(createStateFromRaw(mask, raw))
+      settled(true, () => silent(createStateFromRaw(mask, raw)))
     },
     update(next) {
-      const { raw } = current()
+      settled(false, () => {
+        const { raw } = current()
 
-      configure(next)
-      silent(createStateFromRaw(mask, raw))
+        configure(next)
+        silent(createStateFromRaw(mask, raw))
+      })
     },
     sync() {
       open = undefined
@@ -475,6 +505,7 @@ export function createMask(
       }
 
       destroyed = true
+      queue.length = 0
       instances.delete(element)
       form?.removeEventListener('reset', onReset)
 
