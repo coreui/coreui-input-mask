@@ -11,56 +11,136 @@ export type UseInputMaskResult = {
   ref: RefCallback<unknown>
 }
 
+type Attached = { element: HTMLInputElement; instance: InputMask; initial?: string }
+type Detached = { element: HTMLInputElement; raw: string; formatted: string }
+
+const SUPPORTED = ['text', 'tel', 'search', 'url', 'password']
+  .map(type => `input[type="${type}"]`)
+  .join(',')
+
 const useIsomorphicLayoutEffect = typeof document === 'undefined' ? useEffect : useLayoutEffect
 
 const isElement = (node: unknown): node is Element =>
   typeof node === 'object' && node !== null && (node as Node).nodeType === 1
 
+const isInput = (node: unknown): node is HTMLInputElement =>
+  isElement(node) && node.localName === 'input'
+
 const resolveInput = (node: unknown): HTMLInputElement | null => {
+  if (isInput(node)) {
+    return node
+  }
+
   if (isElement(node)) {
-    return node.localName === 'input' ? (node as HTMLInputElement) : node.querySelector('input')
+    return node.querySelector<HTMLInputElement>(`input:not([type]),${SUPPORTED}`)
   }
 
   const inner = (node as { input?: unknown } | null)?.input
 
-  return isElement(inner) && inner.localName === 'input' ? (inner as HTMLInputElement) : null
+  return isInput(inner) ? inner : null
+}
+
+const report = (element: HTMLInputElement, previous: string) => {
+  const { value } = element
+
+  element.value = previous
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), 'value')?.set?.call(
+    element,
+    value
+  )
+  element.dispatchEvent(new Event('input', { bubbles: true }))
 }
 
 export function useInputMask(options: UseInputMaskOptions): UseInputMaskResult {
   const committed = useRef(options)
-  const instance = useRef<InputMask | null>(null)
+  const attached = useRef<Attached | null>(null)
+  const detached = useRef<Detached | null>(null)
+
+  const deliver = (instance: InputMask, call: () => void) => {
+    setTimeout(() => {
+      if (attached.current?.instance === instance) {
+        call()
+      }
+    })
+  }
+
+  const attach = (element: HTMLInputElement) => {
+    const { mask, tokens, maskPlaceholder } = committed.current
+    const before = detached.current
+    const carried = before?.element === element && before.formatted === element.value
+    const instance: InputMask = createMask(element, {
+      mask,
+      tokens,
+      maskPlaceholder,
+      onValueChange: state => deliver(instance, () => committed.current.onValueChange?.(state)),
+      onReject: (text, state) => deliver(instance, () => committed.current.onReject?.(text, state))
+    })
+
+    if (carried) {
+      instance.setRaw(before.raw)
+    }
+
+    return instance
+  }
 
   const ref = useCallback((node: unknown) => {
-    const { mask, tokens, maskPlaceholder, resolveElement = resolveInput } = committed.current
-    const element = node === null ? null : resolveElement(node)
+    const { current } = attached
 
-    instance.current?.destroy()
-    instance.current =
-      element &&
-      createMask(element, {
-        mask,
-        tokens,
-        maskPlaceholder,
-        onValueChange: state => committed.current.onValueChange?.(state),
-        onReject: (text, state) => committed.current.onReject?.(text, state)
+    if (current) {
+      const { element, instance } = current
+
+      detached.current = { element, raw: instance.raw, formatted: instance.formatted }
+      attached.current = null
+      instance.destroy()
+    }
+
+    const element = node === null ? null : (committed.current.resolveElement ?? resolveInput)(node)
+
+    if (element) {
+      const initial = element.value
+      const next: Attached = { element, instance: attach(element), initial }
+
+      attached.current = next
+      queueMicrotask(() => {
+        next.initial = undefined
       })
+    }
   }, [])
 
   useIsomorphicLayoutEffect(() => {
     const { mask, tokens, maskPlaceholder } = committed.current
+    const { current } = attached
 
     committed.current = options
 
     if (
-      mask !== options.mask ||
-      tokens !== options.tokens ||
-      maskPlaceholder !== options.maskPlaceholder
+      !current ||
+      (mask === options.mask &&
+        tokens === options.tokens &&
+        maskPlaceholder === options.maskPlaceholder)
     ) {
-      instance.current?.update({
+      return
+    }
+
+    const { element, instance, initial } = current
+
+    if (initial === undefined) {
+      const previous = element.value
+
+      instance.update({
         mask: options.mask,
         tokens: options.tokens,
         maskPlaceholder: options.maskPlaceholder
       })
+
+      if (element.value !== previous) {
+        report(element, previous)
+      }
+    } else {
+      instance.destroy()
+      element.value = initial
+      detached.current = null
+      current.instance = attach(element)
     }
   })
 

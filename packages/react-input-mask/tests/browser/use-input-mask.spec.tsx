@@ -3,17 +3,18 @@ import type { MaskState } from '@coreui/input-mask'
 import {
   type ReactNode,
   StrictMode,
+  useCallback,
   forwardRef,
   useImperativeHandle,
   useRef,
   useState
 } from 'react'
-import { type Root, createRoot } from 'react-dom/client'
+import { type Root, createRoot, hydrateRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import {
  afterEach, describe, expect, it
 } from 'vitest'
-import { userEvent } from 'vitest/browser'
+import { cdp, server, userEvent } from 'vitest/browser'
 import { type UseInputMaskOptions, useInputMask } from '../../src/index.ts'
 
 const PHONE = '+48 000 000 000'
@@ -72,7 +73,7 @@ describe('useInputMask', () => {
     await type(input, '12')
 
     expect(input.value).toBe('+48 12')
-    expect(seen).toEqual(['1', '12'])
+    await expect.poll(() => seen).toEqual(['1', '12'])
   })
 
   it('A1 removes the mask when the input unmounts', async () => {
@@ -122,8 +123,76 @@ describe('useInputMask', () => {
     expect([input.selectionStart, input.selectionEnd]).toEqual([1, 1])
 
     await userEvent.keyboard('3x')
+    await expect.poll(() => seen).toEqual(['first', 'first', 'second', 'rejected x'])
+  })
 
-    expect(seen).toEqual(['first', 'first', 'second', 'rejected x'])
+  it('A2 follows a change of tokens alone and the removal of the placeholder', async () => {
+    const hex = { X: /[0-9a-f]/ }
+    const octal = { X: /[0-7]/ }
+    const input = render(<Field mask="XX-XX" tokens={hex} maskPlaceholder="_" />)
+
+    await type(input, 'a1')
+
+    expect(input.value).toBe('a1-__')
+
+    render(<Field mask="XX-XX" tokens={hex} />)
+
+    expect(input.value).toBe('a1')
+
+    render(<Field mask="XX-XX" tokens={octal} />)
+
+    expect(input.value).toBe('1')
+  })
+
+  it('A2 formats an input that mounts in the commit that changes the mask with the new mask', () => {
+    const Switch = ({ kind }: { kind: 'zip' | 'phone' }) => {
+      const { ref } = useInputMask({ mask: kind === 'zip' ? '00-000' : PHONE })
+
+      return <input key={kind} ref={ref} defaultValue="123456789" />
+    }
+
+    expect(render(<Switch kind="zip" />).value).toBe('12-345')
+    expect(render(<Switch kind="phone" />).value).toBe('+48 123 456 789')
+  })
+
+  it('A2 tells a controlled input about the text a new mask gives', async () => {
+    const Controlled = ({ mask }: { mask: string }) => {
+      const [text, setText] = useState('')
+      const [, setTick] = useState(0)
+      const { ref } = useInputMask({ mask })
+
+      return (
+        <>
+          <input ref={ref} value={text} onChange={event => setText(event.currentTarget.value)} />
+          <button type="button" onClick={() => setTick(tick => tick + 1)}>
+            render
+          </button>
+        </>
+      )
+    }
+
+    const input = render(<Controlled mask="00-00" />)
+
+    await type(input, '1234')
+    await expect.poll(() => input.value).toBe('12-34')
+    render(<Controlled mask="00/00" />)
+    await expect.poll(() => input.value).toBe('12/34')
+    document.querySelector('button')!.click()
+    await new Promise(resolve => {
+      setTimeout(resolve, 20)
+    })
+
+    expect(input.value).toBe('12/34')
+  })
+
+  it('A1 keeps the value when StrictMode attaches twice and the fixed characters are ones a token accepts', () => {
+    const input = render(
+      <StrictMode>
+        <Field mask="PL** ****" defaultValue="12" />
+      </StrictMode>
+    )
+
+    expect(input.value).toBe('PL12')
   })
 
   it('A3 causes no render of its own while the user types', async () => {
@@ -149,7 +218,14 @@ describe('useInputMask', () => {
     const changes: string[] = []
     const Controlled = ({ accept }: { accept: boolean }) => {
       const [text, setText] = useState('')
-      const { ref } = useInputMask({ mask: PHONE, onValueChange: state => states.push(state) })
+      const [, setRaw] = useState('')
+      const { ref } = useInputMask({
+        mask: PHONE,
+        onValueChange(state) {
+          states.push(state)
+          setRaw(state.raw)
+        }
+      })
 
       return (
         <input
@@ -172,7 +248,7 @@ describe('useInputMask', () => {
     await expect.poll(() => input.value).toBe('+48 12')
 
     expect(changes).toEqual(['+48 1', '+48 12'])
-    expect(states.map(state => state.raw)).toEqual(['1', '12'])
+    await expect.poll(() => states.map(state => state.raw)).toEqual(['1', '12'])
 
     await userEvent.keyboard('x')
 
@@ -189,6 +265,51 @@ describe('useInputMask', () => {
     await userEvent.keyboard('4')
     await expect.poll(() => input.value).toBe('+48 124')
   })
+
+  it.runIf(server.browser === 'chromium')(
+    'A4 gives a controlled input the formatted text after a composition is committed',
+    async () => {
+      const session = cdp() as unknown as {
+        send(method: string, params?: Record<string, unknown>): Promise<unknown>
+      }
+      const Controlled = () => {
+        const [text, setText] = useState('')
+        const [, setRaw] = useState('')
+        const { ref } = useInputMask({ mask: '00-00', onValueChange: state => setRaw(state.raw) })
+
+        return (
+          <input ref={ref} value={text} onChange={event => setText(event.currentTarget.value)} />
+        )
+      }
+
+      const input = render(<Controlled />)
+
+      await type(input, '12')
+      await session.send('Input.imeSetComposition', {
+        text: '3',
+        selectionStart: 1,
+        selectionEnd: 1
+      })
+      await session.send('Input.insertText', { text: '3' })
+      await new Promise(resolve => {
+        setTimeout(resolve, 50)
+      })
+
+      expect(input.value).toBe('12-3')
+
+      await session.send('Input.imeSetComposition', {
+        text: 'x',
+        selectionStart: 1,
+        selectionEnd: 1
+      })
+      await session.send('Input.insertText', { text: 'x' })
+      await new Promise(resolve => {
+        setTimeout(resolve, 50)
+      })
+
+      expect(input.value).toBe('12-3')
+    }
+  )
 
   it('A9 finds the input inside another element, in a handle with an input property and through resolveElement', async () => {
     const Wrapped = () => {
@@ -237,6 +358,69 @@ describe('useInputMask', () => {
     expect([...document.querySelectorAll('input')].map(input => input.value)).toEqual(['56', '7-8'])
   })
 
+  it('A9 skips inputs of a type that cannot be masked and does nothing when there is no input', () => {
+    const Mixed = () => {
+      const { ref } = useInputMask({ mask: '0-0' })
+
+      return (
+        <div ref={ref}>
+          <input type="hidden" defaultValue="99" />
+          <input type="checkbox" />
+          <input type="tel" defaultValue="12" />
+        </div>
+      )
+    }
+
+    const Empty = () => {
+      const { ref } = useInputMask({ mask: '0-0' })
+
+      return <div ref={ref} />
+    }
+
+    render(<Mixed />)
+
+    expect([...document.querySelectorAll('input')].map(input => input.value)).toEqual([
+      '99',
+      'on',
+      '1-2'
+    ])
+    expect(() => render(<Empty />)).not.toThrow()
+  })
+
+  it('A8 formats an unformatted default value after hydration', async () => {
+    const App = () => <Field mask={PHONE} defaultValue="123456789" />
+    const container = document.createElement('div')
+
+    container.innerHTML = '<input value="123456789"/>'
+    document.body.append(container)
+
+    expect(container.querySelector('input')!.value).toBe('123456789')
+
+    const hydrated = hydrateRoot(container, <App />)
+
+    await expect.poll(() => container.querySelector('input')!.value).toBe('+48 123 456 789')
+    flushSync(() => hydrated.unmount())
+  })
+
+  it('A11 shows a capture handler the text before the mask corrects it and a change handler the text after', async () => {
+    const seen: string[] = []
+    const Handlers = () => {
+      const { ref } = useInputMask({ mask: '0-0' })
+
+      return (
+        <input
+          ref={ref}
+          onInputCapture={event => seen.push(`capture ${event.currentTarget.value}`)}
+          onChange={event => seen.push(`change ${event.currentTarget.value}`)}
+        />
+      )
+    }
+
+    await type(render(<Handlers />), '12')
+
+    expect(seen).toEqual(['capture 1', 'change 1', 'capture 12', 'change 1-2'])
+  })
+
   it('A9 masks a CoreUI CFormInput through its ref', async () => {
     const WithCoreUI = () => {
       const { ref } = useInputMask({ mask: PHONE })
@@ -252,26 +436,28 @@ describe('useInputMask', () => {
     expect(input.classList.contains('form-control')).toBe(true)
   })
 
-  it('A10 works when the consumer calls the ref from its own callback ref', async () => {
+  it('A10 works from a stable callback ref of the consumer and keeps the history across renders', async () => {
     let own: HTMLInputElement | null = null
-    const Composed = () => {
+    const Composed = ({ label }: { label: string }) => {
       const { ref } = useInputMask({ mask: '00' })
-
-      return (
-        <input
-          ref={node => {
-            own = node
-            ref(node)
-          }}
-        />
+      const composed = useCallback(
+        (node: HTMLInputElement | null) => {
+          own = node
+          ref(node)
+        },
+        [ref]
       )
+
+      return <input ref={composed} aria-label={label} />
     }
 
-    const input = render(<Composed />)
+    const input = render(<Composed label="first" />)
 
     await type(input, '1x2')
+    render(<Composed label="second" />)
+    await userEvent.keyboard('{ControlOrMeta>}z{/ControlOrMeta}')
 
     expect(own).toBe(input)
-    expect(input.value).toBe('12')
+    expect(input.value).toBe('1')
   })
 })

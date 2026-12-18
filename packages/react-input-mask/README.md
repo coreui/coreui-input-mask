@@ -21,12 +21,17 @@ function Phone() {
 
 The options are those of `createMask` (`mask`, `tokens`, `maskPlaceholder`,
 `onValueChange`, `onReject`) plus `resolveElement`. The hook returns `{ ref }`
-and causes no render of its own.
+and causes no render of its own. The callbacks are delivered right after the
+event that caused them has finished, so a state update made in them cannot
+interrupt React's own handling of that event.
+
+The input has to be of type `text`, `tel`, `search`, `url` or `password`;
+another type throws.
 
 ## Other components
 
-`ref` accepts an input, an element that contains one, or a handle with an
-`input` property:
+`ref` accepts an input, an element that contains one (the first of a supported
+type is taken), or a handle with an `input` property:
 
 ```tsx
 <CFormInput ref={ref} label="Phone" />

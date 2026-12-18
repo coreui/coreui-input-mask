@@ -118,14 +118,16 @@ export function createMask(
   let writes = 0
   const queue: Array<{ write: boolean; run: () => void }> = []
 
-  const configure = (next: string | InputMaskOptions) => {
-    const merged: InputMaskOptions = {
-      ...config,
-      ...(typeof next === 'string' ? { mask: next } : next)
-    }
+  const merge = (next: string | InputMaskOptions): InputMaskOptions => ({
+    ...config,
+    ...(typeof next === 'string' ? { mask: next } : next)
+  })
 
-    config = merged
+  const configure = (next: string | InputMaskOptions) => {
+    const merged = merge(next)
+
     mask = compileMask(merged.mask, merged)
+    config = merged
     onValueChange = merged.onValueChange
     onReject = merged.onReject
   }
@@ -281,7 +283,13 @@ export function createMask(
       createStateFromFormatted(mask, value, caret)
   }
 
-  const reconcile = (record?: Transaction) => {
+  const announce = (inputType: string) => {
+    dispatching = true
+    element.dispatchEvent(new InputEvent('input', { bubbles: true, inputType }))
+    dispatching = false
+  }
+
+  const reconcile = (record?: Transaction, shown?: string) => {
     const before = state
 
     rejected = ''
@@ -299,6 +307,10 @@ export function createMask(
     }
 
     write(next, true)
+
+    if (shown !== undefined && element.value !== shown) {
+      announce('insertCompositionText')
+    }
 
     if (next.raw !== before.raw) {
       onValueChange?.(state)
@@ -318,10 +330,8 @@ export function createMask(
     to.push({ raw: before.raw, selection: before.selection })
     dirty = true
     write(createStateFromRaw(mask, snapshot.raw, snapshot.selection), true)
+    announce(inputType)
     onValueChange?.(state)
-    dispatching = true
-    element.dispatchEvent(new InputEvent('input', { bubbles: true, inputType }))
-    dispatching = false
   }
 
   const undo = () => restore(past, future, 'historyUndo')
@@ -372,17 +382,26 @@ export function createMask(
   const onCompositionEnd = () => {
     const pending = queue.splice(0)
     const before = writes
+    const shown = element.value
 
-    reconcile(open)
+    reconcile(open, shown)
 
-    for (const { write, run } of pending) {
-      if (!write) {
-        run()
-      }
-    }
+    if (pending.length > 0) {
+      setTimeout(() => {
+        if (destroyed) {
+          return
+        }
 
-    if (writes === before) {
-      pending.findLast(({ write }) => write)?.run()
+        for (const { write, run } of pending) {
+          if (!write) {
+            run()
+          }
+        }
+
+        if (writes === before) {
+          pending.findLast(({ write }) => write)?.run()
+        }
+      })
     }
   }
 
@@ -420,7 +439,7 @@ export function createMask(
   const onReset = (event: Event) => {
     setTimeout(() => {
       if (!destroyed && !event.defaultPrevented) {
-        silent(createState(mask, element.value))
+        settled(true, () => silent(createState(mask, element.value)))
       }
     })
   }
@@ -485,6 +504,9 @@ export function createMask(
       settled(true, () => silent(createStateFromRaw(mask, raw)))
     },
     update(next) {
+      const merged = merge(next)
+
+      compileMask(merged.mask, merged)
       settled(false, () => {
         const { raw } = current()
 
@@ -493,11 +515,13 @@ export function createMask(
       })
     },
     sync() {
-      open = undefined
+      settled(true, () => {
+        open = undefined
 
-      if (adopt()) {
-        write(state, false)
-      }
+        if (adopt()) {
+          write(state, false)
+        }
+      })
     },
     destroy() {
       if (destroyed) {
