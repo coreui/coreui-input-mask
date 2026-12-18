@@ -599,3 +599,15 @@ Forms talk to the mask and not to the field.
   state.
 - N13. **Destroy.** Destroying the directive destroys the mask.
 - N14. Angular 22. The composition rules are driven in Chromium only.
+- N15. **Validator.** `inputMaskValidator(mask, model = 'raw')` returns a
+  `ValidatorFn` for the `validators` of a control; the directive validates
+  nothing by itself. `mask` is what `cInputMask` takes; without a mask
+  everything passes, and a mask the core refuses throws when the validator is
+  created. The validator keeps that mask: for another mask make another
+  validator. An empty value passes; a value that is not a string is read as
+  `String(value)`. In `raw` mode a value passes when it is a raw value that
+  fills every slot. In `formatted` mode the value is first read as the text the
+  field sends, and passes when that text is complete; a value that is not such
+  text passes as bare characters that fill every slot. Otherwise the error is
+  `{ inputMask: { mask, value } }` with the pattern and the value as text. A
+  value that is too long or holds characters the mask rejects fails.

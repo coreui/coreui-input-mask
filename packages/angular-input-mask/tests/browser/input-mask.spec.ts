@@ -26,7 +26,12 @@ import {
  afterEach, describe, expect, it
 } from 'vitest'
 import { cdp, server, userEvent } from 'vitest/browser'
-import { type InputMaskConfig, InputMaskDirective, type InputMaskReject } from '../../src/index.ts'
+import {
+  type InputMaskConfig,
+  InputMaskDirective,
+  type InputMaskReject,
+  inputMaskValidator
+} from '../../src/index.ts'
 
 const PHONE = '+48 000 000 000'
 let fixture: ComponentFixture<unknown> | undefined
@@ -740,6 +745,47 @@ describe('after review', () => {
 describe('after the gate', () => {
   const session = () =>
     cdp() as unknown as { send(method: string, parameters: object): Promise<void> }
+
+  it('N15 makes the control invalid until the mask is complete, by raw value and by text', async () => {
+    @Component({
+      imports: [InputMaskDirective, ReactiveFormsModule],
+      template: `<input cInputMask="SN****" [formControl]="raw" /><input
+          cInputMask="SN****"
+          cInputMaskModel="formatted"
+          [formControl]="formatted"
+        /><input cInputMask="SN****" [formControl]="plain" />`
+    })
+    class Validated {
+      readonly formatted = new FormControl('', {
+        nonNullable: true,
+        validators: inputMaskValidator('SN****', 'formatted')
+      })
+
+      readonly plain = new FormControl('', { nonNullable: true })
+      readonly raw = new FormControl('', {
+        nonNullable: true,
+        validators: inputMaskValidator('SN****')
+      })
+    }
+
+    const { component, fixture } = await mount(Validated)
+    const fields = [...(fixture.nativeElement as HTMLElement).querySelectorAll('input')]
+
+    for (const field of fields) {
+      await type(field, '12')
+    }
+
+    expect(component.raw.errors).toEqual({ inputMask: { mask: 'SN****', value: '12' } })
+    expect(component.formatted.errors).toEqual({ inputMask: { mask: 'SN****', value: 'SN12' } })
+    expect(component.plain.valid).toBe(true)
+
+    for (const field of fields) {
+      await type(field, '34')
+    }
+
+    expect([component.raw.value, component.raw.valid]).toEqual(['1234', true])
+    expect([component.formatted.value, component.formatted.valid]).toEqual(['SN1234', true])
+  })
 
   it('N1 follows complete when a new mask leaves the text as it is', async () => {
     const { component, field, fixture } = await mount(Plain)

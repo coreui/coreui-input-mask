@@ -78,6 +78,34 @@ holds a value sends the control the new value, the way an edit does.
 - `cInputMaskReject` fires with `{ text, state }` when the mask refuses what
   was typed or pasted.
 
+## Validation
+
+The directive does not validate. `inputMaskValidator` makes a Reactive Forms
+control invalid while it holds a value that does not fill the mask:
+
+```ts
+import { Component } from '@angular/core'
+import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms'
+import { InputMaskDirective, inputMaskValidator } from '@coreui/angular-input-mask'
+
+@Component({
+  imports: [InputMaskDirective, ReactiveFormsModule],
+  template: `<input type="tel" cInputMask="+48 000 000 000" [formControl]="phone" />`
+})
+export class PhoneField {
+  readonly phone = new FormControl('', {
+    validators: [Validators.required, inputMaskValidator('+48 000 000 000')]
+  })
+}
+```
+
+An empty value passes, so add `Validators.required` for a required field. The
+error is `{ inputMask: { mask, value } }`. Pass `'formatted'` as the second
+argument when the control holds the formatted text, and the same options
+object as the directive when the mask has tokens. The validator keeps the mask
+it was created with: when the mask of the field changes, set a new validator
+and call `updateValueAndValidity()`.
+
 ## Signal Forms
 
 `[formField]` works with the directive. Angular puts the `maxLength` and
