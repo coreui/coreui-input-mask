@@ -358,6 +358,25 @@ describe('history', () => {
     }
   })
 
+  it('D10 leaves a read-only or disabled field alone on undo', async () => {
+    const { input } = setup()
+
+    await fill(input, '12')
+    input.readOnly = true
+    await undo()
+
+    const event = new InputEvent('beforeinput', {
+      inputType: 'historyUndo',
+      cancelable: true,
+      bubbles: true
+    })
+
+    input.dispatchEvent(event)
+
+    expect(input.value).toBe('+48 12')
+    expect(event.defaultPrevented).toBe(false)
+  })
+
   it('H2 a new edit clears redo', async () => {
     const { input } = setup()
 
@@ -479,19 +498,20 @@ describe('writes from outside', () => {
   })
 
   it('D3 does not use a cancelled beforeinput for the next input event', async () => {
-    const { input, form } = setup('400')
+    const { input, form, mask } = setup('0400')
     const write = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
 
+    mask.setRaw('1')
     form.addEventListener('beforeinput', event => event.preventDefault(), { once: true })
     input.focus()
     await userEvent.keyboard('4')
 
-    expect(input.value).toBe('')
+    expect(input.value).toBe('1')
 
-    write.call(input, '4')
+    write.call(input, '14')
     input.dispatchEvent(new InputEvent('input', { bubbles: true }))
 
-    expect(input.value).toBe('')
+    expect(input.value).toBe('1')
   })
 
   it('D12 formats the default value after a reset when the mask was attached before the field was in the form', async () => {
@@ -514,6 +534,44 @@ describe('writes from outside', () => {
 
     form.reset()
     await vi.waitFor(() => expect(input.value).toBe('1-2'))
+  })
+
+  it('D4 reads a value that fills an empty field with no beforeinput as text, not as its own formatted value', () => {
+    const { input, mask } = setup()
+
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
+      input,
+      '481234567'
+    )
+    input.dispatchEvent(new InputEvent('input', { bubbles: true }))
+
+    expect(mask.raw).toBe('481234567')
+    expect(input.value).toBe('+48 481 234 567')
+  })
+
+  it('D11 keeps the characters of a value written from outside when the next edit follows', async () => {
+    const { input, mask } = setup()
+
+    input.value = '412'
+    input.focus()
+    input.setSelectionRange(3, 3)
+    await userEvent.keyboard('3')
+
+    expect(mask.raw).toBe('4123')
+    expect(input.value).toBe('+48 412 3')
+    expect(caret(input)).toEqual([9, 9])
+  })
+
+  it('D11 edits a value written from outside at the caret the user had in it', async () => {
+    const { input } = setup()
+
+    input.value = '412'
+    input.focus()
+    input.setSelectionRange(1, 1)
+    await userEvent.keyboard('9')
+
+    expect(input.value).toBe('+48 491 2')
+    expect(caret(input)).toEqual([6, 6])
   })
 
   it('D4 formats a value that arrives with an input event and no beforeinput', () => {

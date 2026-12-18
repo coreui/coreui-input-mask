@@ -17,8 +17,11 @@ const setup = (attributes: Record<string, string> = {}) => {
   document.body.append(form)
 
   return {
- form, input, other, mask: createMask(input, { mask: '00/00/0000', placeholder: '_' })
-}
+    form,
+    input,
+    other,
+    mask: createMask(input, { mask: '00/00/0000', placeholder: '_' })
+  }
 }
 
 const caret = (input: HTMLInputElement) => [input.selectionStart, input.selectionEnd]

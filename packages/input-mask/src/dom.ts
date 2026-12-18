@@ -184,15 +184,20 @@ export function createMask(
   const begin = (type: string, event?: InputEvent) => {
     open = undefined
 
-    const adopted = adopt()
-    const start = element.selectionStart ?? state.formatted.length
+    if (element.value !== state.formatted) {
+      const { value } = element
+      const first = createState(mask, value, element.selectionStart ?? value.length)
+      const end = createState(mask, value, element.selectionEnd ?? value.length).selection.start
 
-    if (!adopted) {
-      readSelection()
+      clearHistory()
+      write(applyEdit(mask, first, { type: 'select', start: first.selection.start, end }), false)
     }
 
+    const start = element.selectionStart ?? state.formatted.length
+
+    readSelection()
     open = {
- type: adopted ? '' : type, start, end: element.selectionEnd ?? start, event
+ type, start, end: element.selectionEnd ?? start, event
 }
   }
 
@@ -232,7 +237,9 @@ export function createMask(
       }
     }
 
-    return createStateFromFormatted(mask, value, caret)
+    return base.raw === '' ?
+      createState(mask, value, caret) :
+      createStateFromFormatted(mask, value, caret)
   }
 
   const reconcile = (record?: Transaction) => {
@@ -282,6 +289,10 @@ export function createMask(
 
     open = undefined
 
+    if (element.readOnly || element.disabled) {
+      return
+    }
+
     if (event.inputType === 'historyUndo') {
       event.preventDefault()
       undo()
@@ -309,7 +320,13 @@ export function createMask(
   }
 
   const onKeyDown = (event: KeyboardEvent) => {
-    if (open?.composing || event.isComposing || event.altKey || !(event.ctrlKey || event.metaKey)) {
+    if (
+      open?.composing ||
+      event.isComposing ||
+      event.altKey ||
+      element.readOnly ||
+      !(event.ctrlKey || event.metaKey)
+    ) {
       return
     }
 

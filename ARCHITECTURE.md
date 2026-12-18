@@ -199,8 +199,12 @@ pressing either key removes nothing (E5).
   applied as `insert` (`paste` for `insertFromPaste`, `insertFromDrop`,
   `insertFromYank`). Otherwise, and for `insertReplacementText`, for an `input`
   with no `beforeinput` (autofill) and for an input type that does not start
-  with `insert` or `delete`, the whole value is read with the formatted reader and the caret is put
-  after as many token characters as stand left of the element's caret.
+  with `insert` or `delete`, the whole value is read and the caret is put after
+  as many token characters as stand left of the element's caret. The formatted
+  reader (R2) is used when the field held characters before, because the value
+  is then the field's own text with an edit in it; the text reader (R3) is used
+  when the field was empty, because the whole value came from outside (an
+  autofilled `481234567` stays nine digits).
 - D5. Resolving a deletion: a selected range is deleted (E4, E5). With a
   collapsed selection the range the browser removed is the one that starts at
   the element's caret; when it holds a token character it is deleted, when it
@@ -231,14 +235,16 @@ pressing either key removes nothing (E5).
   `keydown`, because the browser sends no `historyUndo` when its own stack is
   empty. The adapter dispatches an `input` event (`inputType: 'historyUndo'` /
   `'historyRedo'`) after applying it; with nothing to undo it does nothing.
-- D11. In `beforeinput`, `compositionstart` and every getter, with no
-  transaction open, the instance compares the element's value with
-  `state.formatted`; when they differ (a write from outside) the state is read
-  again from the element with the text reader and the history is cleared. The
-  element is not rewritten until the next user edit or `sync()`; that next edit
-  is resolved by the whole-value read of D4, because its offsets are those of
-  the unformatted value. Getters also read the element's selection into
-  `state.selection` while the field has focus.
+  A read-only or disabled field is left alone.
+- D11. A value written from outside (the element's value differs from
+  `state.formatted` with no transaction open) is read with the text reader and
+  clears the history. A getter reads it and leaves the element as it is until
+  `sync()`. `beforeinput` and `compositionstart` also write the formatted value
+  back, with the selection mapped to the same characters, before the browser
+  applies the edit, so that edit runs on formatted text like any other
+  (`412` written from outside, then `3` typed at its end, gives `+48 412 3`).
+  Getters also read the element's selection into `state.selection` while the
+  field has focus.
 - D12. Form reset: a `reset` listener on the element's document and on its root
   node at the time of attaching (a field moved into a shadow tree afterwards is
   not covered); after the

@@ -168,22 +168,28 @@ const build = (
   }
 }
 
-export function createState(mask: Mask, text = ''): MaskState {
-  return build(mask, readText(mask, text), Infinity)
-}
+const createFrom = (read: typeof readText, mask: Mask, text: string, caret?: number): MaskState => {
+  const chars = read(mask, text)
 
-export function createStateFromFormatted(mask: Mask, text: string, caret = text.length): MaskState {
-  const chars = readFormatted(mask, text)
-  const before = Math.min(
-    readFormatted(mask, text.slice(0, wholeOffset(text, caret))).length,
-    chars.length
-  )
+  if (caret === undefined) {
+    return build(mask, chars, Infinity)
+  }
+
+  const before = Math.min(read(mask, text.slice(0, wholeOffset(text, caret))).length, chars.length)
 
   return build(
     mask,
     chars,
     before === 0 ? 0 : offsetOf(mask, chars, before - 1) + chars[before - 1]!.length
   )
+}
+
+export function createState(mask: Mask, text = '', caret?: number): MaskState {
+  return createFrom(readText, mask, text, caret)
+}
+
+export function createStateFromFormatted(mask: Mask, text: string, caret?: number): MaskState {
+  return createFrom(readFormatted, mask, text, caret)
 }
 
 export function createStateFromRaw(mask: Mask, raw: string, selection?: MaskSelection): MaskState {
