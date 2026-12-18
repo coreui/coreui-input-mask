@@ -6,8 +6,11 @@ import {
   createMask,
   createState,
   format,
+  getInputMask,
+  initInputMasks,
   unformat
 } from '@coreui/input-mask'
+import '@coreui/input-mask/auto'
 
 declare const input: HTMLInputElement
 
@@ -32,3 +35,8 @@ applyEdit(compiled, state, { type: 'unknown' })
 // @ts-expect-error options need a mask
 createMask(input, {})
 mask.setRaw(mask.raw)
+getInputMask(input)?.setRaw(mask.raw)
+
+for (const declared of [...initInputMasks(), ...initInputMasks(input), ...initInputMasks(document.body)]) {
+  declared.destroy()
+}

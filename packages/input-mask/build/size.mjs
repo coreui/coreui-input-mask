@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import process from 'node:process'
 import { brotliCompressSync, gzipSync } from 'node:zlib'
 import { buildSync } from 'esbuild'
@@ -9,6 +10,7 @@ const BUDGETS = {
   ],
   createMask: ["import { createMask } from './src/index.ts'; export { createMask }", 6000]
 }
+const FILES = { 'dist/coreui-input-mask.min.js': 6000, 'dist/coreui-input-mask.esm.min.js': 6000 }
 
 let failed = false
 
@@ -24,10 +26,17 @@ for (const [name, [contents, budget]] of Object.entries(BUDGETS)) {
   const gzip = gzipSync(bytes, { level: 9 }).length
 
   failed ||= gzip > budget
-  // eslint-disable-next-line no-console
   console.log(
     `${name}: ${bytes.length} B min, ${gzip} B gzip, ${brotliCompressSync(bytes).length} B brotli (budget ${budget} B gzip)`
   )
+}
+
+for (const [file, budget] of Object.entries(FILES)) {
+  const bytes = readFileSync(file)
+  const gzip = gzipSync(bytes, { level: 9 }).length
+
+  failed ||= gzip > budget
+  console.log(`${file}: ${bytes.length} B, ${gzip} B gzip (budget ${budget} B gzip)`)
 }
 
 process.exitCode = failed ? 1 : 0

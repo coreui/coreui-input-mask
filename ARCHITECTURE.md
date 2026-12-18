@@ -611,3 +611,51 @@ Forms talk to the mask and not to the field.
   text passes as bare characters that fill every slot. Otherwise the error is
   `{ inputMask: { mask, value } }` with the pattern and the value as text. A
   value that is too long or holds characters the mask rejects fails.
+
+## 12. Declarative initialisation and the script-tag build
+
+```html
+<script src="…/@coreui/input-mask/dist/coreui-input-mask.min.js"></script>
+<input data-coreui-input-mask="+48 000 000 000" data-coreui-input-mask-placeholder="_">
+```
+
+- I1. **Attributes.** `data-coreui-input-mask` holds the pattern,
+  `data-coreui-input-mask-placeholder` the `maskPlaceholder`. Both are read as
+  written (`getAttribute`), spaces included. An input without the attribute or
+  with an empty one is not touched. No other attribute is read; tokens are set
+  with `createMask`.
+- I2. **`initInputMasks(root = document)`** calls `createMask` for every such
+  input under `root`, and for `root` itself when it is one, and returns the
+  instances in document order. `root` is a document, an element, a fragment or
+  a shadow root, attached or not; a scan does not enter shadow roots. Without a
+  document and without a root it returns an empty list.
+- I3. **Again.** A later call updates the instances a scan created: a changed
+  pattern, a changed or removed placeholder. It is `update()`: the instance and
+  its raw value stay, and the undo history stays unless the text of the field
+  changes (D11). Nothing is observed: a changed attribute and an added field
+  wait for the next call. A field whose attribute was removed or emptied keeps
+  its mask until the page destroys the instance.
+- I4. **Errors.** A field `createMask` or `update()` refuses is passed to
+  `console.error` with the error and the element, and the scan goes on. A
+  refused update leaves the old mask in place, and its instance is still
+  returned.
+- I5. **One owner.** A field that has an instance no scan created (the page's
+  `createMask`, an adapter) is skipped. A field a scan masked stays the scan's:
+  a later `createMask` by the page updates that instance, and the next scan
+  applies the attributes again. `getInputMask(input)` returns the instance of a
+  field, whoever created it, or `undefined`; before the scan has run there is
+  none.
+- I6. **`@coreui/input-mask/auto`** is an import with a side effect: it calls
+  `initInputMasks()` when the document is parsed, at once when it already is,
+  and does nothing without a document. The main entry does not scan.
+- I7. **Script-tag build.** `dist/coreui-input-mask.min.js` is the main entry
+  plus `auto` as one classic script with the global `CoreUIInputMask`;
+  `dist/coreui-input-mask.esm.min.js` is the same as one module. `unpkg` and
+  `jsdelivr` in `package.json` name the classic file.
+- I8. **Several copies.** The instances and the mark of a scanned field are
+  kept once per page, under `Symbol.for('coreui.input-mask@1')` and
+  `Symbol.for('coreui.input-mask@1.declared')` on `globalThis`, so two copies
+  of the library (the script tag twice, the script tag next to a bundle) do not
+  mask a field twice and either copy can update or look up a field. What is
+  stored under these keys is the public `InputMask`; a release that changes it
+  incompatibly takes new keys.

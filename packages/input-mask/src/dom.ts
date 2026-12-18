@@ -47,7 +47,15 @@ const PASTE = new Set([
 const HISTORY_LIMIT = 100
 const APPLE = /mac|iphone|ipad/i
 
-const instances = new WeakMap<HTMLInputElement, InputMask>()
+const REGISTRY = Symbol.for('coreui.input-mask@1')
+const shared = globalThis as { [REGISTRY]?: WeakMap<HTMLInputElement, InputMask> }
+
+shared[REGISTRY] ??= new WeakMap()
+
+const instances = shared[REGISTRY]
+
+export const getInputMask = (element: HTMLInputElement): InputMask | undefined =>
+  instances.get(element)
 
 const nativeSetter = (element: HTMLInputElement) => {
   let prototype: object | null = Object.getPrototypeOf(element)

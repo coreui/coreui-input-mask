@@ -22,22 +22,35 @@
   },
   "license": "MIT",
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "./dist/auto.js",
+    "./dist/browser.js",
+    "./dist/coreui-input-mask.esm.min.js",
+    "./dist/coreui-input-mask.min.js",
+    "./src/auto.ts",
+    "./src/browser.ts"
+  ],
   "files": [
     "dist"
   ],
   "types": "./dist/index.d.ts",
+  "unpkg": "./dist/coreui-input-mask.min.js",
+  "jsdelivr": "./dist/coreui-input-mask.min.js",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./auto": {
+      "types": "./dist/auto.d.ts",
+      "default": "./dist/auto.js"
     }
   },
   "scripts": {
-    "build": "rimraf dist && tsc --project tsconfig.build.json",
+    "build": "rimraf dist && tsc --project tsconfig.build.json && node build/bundle.mjs",
     "size": "node build/size.mjs",
     "test": "npm-run-all typecheck build test-types test-unit test-browser",
-    "test-browser": "vitest run --project browser",
+    "test-browser": "node build/bundle.mjs && vitest run --project browser",
     "test-types": "tsc --project tests/types/tsconfig.node16.json && tsc --project tests/types/tsconfig.bundler.json",
     "test-unit": "vitest run --project unit",
     "typecheck": "tsc --project tsconfig.json"
