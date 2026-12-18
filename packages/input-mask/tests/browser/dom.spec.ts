@@ -405,8 +405,11 @@ describe('history', () => {
     await fill(input, '12')
     input.dispatchEvent(
       new KeyboardEvent('keydown', {
- key: 'я', code: 'KeyZ', ctrlKey: true, cancelable: true
-})
+        key: 'я',
+        code: 'KeyZ',
+        ctrlKey: true,
+        cancelable: true
+      })
     )
 
     expect(input.value).toBe('+48 1')

@@ -5,8 +5,8 @@ behavior to an `<input>` you already have: no wrapper component, no extra DOM,
 no CSS, no dependencies.
 
 > Work in progress: not published to npm yet. The first release covers fixed
-> patterns. Numbers, dates, dynamic masks and the React, Vue and Angular
-> packages come later.
+> patterns, with a React hook. Numbers, dates, dynamic masks and the Vue and
+> Angular packages come later.
 
 ## Usage
 
@@ -44,6 +44,19 @@ import { format, unformat } from '@coreui/input-mask'
 format('123456789', '+48 000 000 000')       // '+48 123 456 789'
 unformat('+48 123 456 789', '+48 000 000 000') // '123456789'
 ```
+
+## React
+
+```tsx
+import { useInputMask } from '@coreui/react-input-mask'
+
+const { ref } = useInputMask({ mask: '+48 000 000 000' })
+
+<input ref={ref} />
+<CFormInput ref={ref} />
+```
+
+See [packages/react-input-mask](packages/react-input-mask/README.md).
 
 ## Pattern
 

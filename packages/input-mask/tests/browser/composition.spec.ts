@@ -1,5 +1,5 @@
 import {
- afterEach, describe, expect, it
+ afterEach, describe, expect, it, vi
 } from 'vitest'
 import { cdp, server } from 'vitest/browser'
 import { createMask } from '../../src/index.ts'
@@ -66,6 +66,141 @@ describe.runIf(server.browser === 'chromium')('composition in Chromium', () => {
 
     expect(input.value).toBe('12')
     expect([input.selectionStart, input.selectionEnd]).toEqual([1, 1])
+  })
+
+  it('D6a holds setRaw, setValue, sync and update made during a composition until it ends', async () => {
+    const { input, mask } = setup('00-00')
+
+    input.focus()
+    await session().send('Input.imeSetComposition', {
+      text: '1',
+      selectionStart: 1,
+      selectionEnd: 1
+    })
+    mask.setRaw('77')
+    mask.sync()
+    mask.update('0/0/0/0')
+    mask.setValue('34')
+
+    expect(input.value).toBe('1')
+
+    await session().send('Input.insertText', { text: '1' })
+    await vi.waitFor(() => expect(input.value).toBe('3/4'))
+
+    expect(mask.raw).toBe('34')
+  })
+
+  it('D6a reconciles the composition with the mask it began with and then runs the held updates in order', async () => {
+    const { input, mask } = setup('aa')
+    const changes: string[] = []
+
+    mask.update({ mask: 'aa', onValueChange: state => changes.push(state.raw) })
+    input.focus()
+    await session().send('Input.imeSetComposition', {
+      text: 'b',
+      selectionStart: 1,
+      selectionEnd: 1
+    })
+    mask.update({ mask: '0-a', tokens: { a: /[b-c]/ } } as never)
+    mask.update({ maskPlaceholder: '_' } as never)
+    await session().send('Input.insertText', { text: 'b' })
+
+    expect(changes).toEqual(['b'])
+
+    await vi.waitFor(() => expect(mask.raw).toBe(''))
+    mask.setRaw('1b')
+
+    expect(input.value).toBe('1-b')
+
+    mask.setRaw('1')
+
+    expect(input.value).toBe('1-_')
+  })
+
+  it('D6a lets a write made from the callback of the committed composition win over the held ones', async () => {
+    const input = document.createElement('input')
+
+    document.body.append(input)
+
+    const mask = createMask(input, { mask: '00-00', onValueChange: () => mask.setRaw('99') })
+
+    input.focus()
+    await session().send('Input.imeSetComposition', {
+      text: '1',
+      selectionStart: 1,
+      selectionEnd: 1
+    })
+    mask.setRaw('55')
+    await session().send('Input.insertText', { text: '1' })
+    await new Promise(resolve => {
+      setTimeout(resolve, 20)
+    })
+
+    expect(input.value).toBe('99')
+  })
+
+  it('D6a drops the held calls when the mask is destroyed from the callback of the composition', async () => {
+    const input = document.createElement('input')
+
+    document.body.append(input)
+
+    const mask = createMask(input, { mask: '00-00', onValueChange: () => mask.destroy() })
+
+    input.focus()
+    await session().send('Input.imeSetComposition', {
+      text: '1',
+      selectionStart: 1,
+      selectionEnd: 1
+    })
+    mask.setValue('34')
+    await session().send('Input.insertText', { text: '1' })
+    await new Promise(resolve => {
+      setTimeout(resolve, 20)
+    })
+
+    expect(input.value).toBe('1')
+  })
+
+  it('D6a throws for an invalid mask when update is called, also during a composition', async () => {
+    const { input, mask } = setup('00')
+
+    input.focus()
+    await session().send('Input.imeSetComposition', {
+      text: '1',
+      selectionStart: 1,
+      selectionEnd: 1
+    })
+
+    expect(() => mask.update('abc\\')).toThrow(TypeError)
+
+    await session().send('Input.insertText', { text: '1' })
+
+    expect(input.value).toBe('1')
+  })
+
+  it('D6 sends an input event when the committed composition is rewritten', async () => {
+    const { input, events } = setup('00-00')
+
+    input.focus()
+    await session().send('Input.insertText', { text: '12' })
+    const sent: string[] = []
+
+    input.addEventListener('input', event => {
+      if (!event.isTrusted) {
+        sent.push(`${(event as InputEvent).inputType} ${input.value}`)
+      }
+    })
+    events.length = 0
+    await session().send('Input.imeSetComposition', {
+      text: '3',
+      selectionStart: 1,
+      selectionEnd: 1
+    })
+    await session().send('Input.insertText', { text: '3' })
+
+    expect(input.value).toBe('12-3')
+    expect(sent).toEqual(['insertCompositionText 12-3'])
+    expect(events.at(-1)).toBe('compositionend')
   })
 
   it('D6 formats a committed composition typed in the middle', async () => {

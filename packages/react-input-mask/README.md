@@ -1,0 +1,77 @@
+# @coreui/react-input-mask
+
+React hook for [CoreUI Input Mask](../../README.md). It adds a mask to an input
+you already render: a native `<input>`, CoreUI's `CFormInput` or another
+component that exposes its input.
+
+> Work in progress: not published to npm yet.
+
+```tsx
+import { useInputMask } from '@coreui/react-input-mask'
+
+function Phone() {
+  const { ref } = useInputMask({
+    mask: '+48 000 000 000',
+    onValueChange: state => console.log(state.raw, state.complete)
+  })
+
+  return <input ref={ref} type="tel" />
+}
+```
+
+The options are those of `createMask` (`mask`, `tokens`, `maskPlaceholder`,
+`onValueChange`, `onReject`) plus `resolveElement`. The hook returns `{ ref }`
+and causes no render of its own. The callbacks are delivered right after the
+event that caused them has finished, so a state update made in them cannot
+interrupt React's own handling of that event.
+
+The input has to be of type `text`, `tel`, `search`, `url` or `password`;
+another type throws.
+
+## Other components
+
+`ref` accepts an input, an element that contains one (the first of a supported
+type is taken), or a handle with an `input` property:
+
+```tsx
+<CFormInput ref={ref} label="Phone" />
+<div ref={ref}><input /></div>
+```
+
+For anything else pass `resolveElement: node => HTMLInputElement | null`. To
+keep your own ref as well, call the hook's `ref` from a stable callback ref of
+yours.
+
+## Controlled input
+
+Keep the text the field displays in state, as with any controlled input, and
+take the raw value from `onValueChange`:
+
+```tsx
+const [text, setText] = useState('')
+const [raw, setRaw] = useState('')
+const { ref } = useInputMask({ mask, onValueChange: state => setRaw(state.raw) })
+
+<input ref={ref} value={text} onChange={event => setText(event.currentTarget.value)} />
+```
+
+Do not derive `value` from the raw value (`value={format(raw, mask)}`): React
+would write the old text back while an IME composition is in progress.
+
+## Options that change
+
+`mask`, `tokens` and `maskPlaceholder` are compared by identity after each
+render, so keep a `tokens` object outside the component or in `useMemo`.
+Callbacks can be new functions on every render.
+
+## Server rendering
+
+The hook does nothing on the server. Pass a formatted default yourself:
+
+```tsx
+import { format } from '@coreui/input-mask'
+
+<input ref={ref} defaultValue={format('123456789', '+48 000 000 000')} />
+```
+
+React 18 and 19.
