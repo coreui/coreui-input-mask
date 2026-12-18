@@ -1,0 +1,723 @@
+import {
+ afterEach, describe, expect, it, vi
+} from 'vitest'
+import { userEvent } from 'vitest/browser'
+import { createMask } from '../../src/index.ts'
+import type { InputMaskOptions, MaskState } from '../../src/index.ts'
+
+const PHONE = '+48 000 000 000'
+const isMac = navigator.platform.startsWith('Mac')
+
+const setup = (
+  options: string | InputMaskOptions = PHONE,
+  attributes: Record<string, string> = {}
+) => {
+  const form = document.createElement('form')
+  const input = document.createElement('input')
+  const other = document.createElement('input')
+  const events: string[] = []
+  const changes: MaskState[] = []
+
+  for (const [name, value] of Object.entries(attributes)) {
+    input.setAttribute(name, value)
+  }
+
+  form.append(input, other)
+  document.body.append(form)
+
+  for (const type of ['input', 'change']) {
+    input.addEventListener(type, event => {
+      events.push(type === 'input' ? `input:${(event as InputEvent).inputType}` : type)
+    })
+  }
+
+  const config = typeof options === 'string' ? { mask: options } : options
+  const mask = createMask(input, { ...config, onChange: state => changes.push(state) })
+
+  return {
+    form,
+    input,
+    other,
+    events,
+    changes,
+    mask
+  }
+}
+
+const caret = (input: HTMLInputElement) => [input.selectionStart, input.selectionEnd]
+
+const fill = async (input: HTMLInputElement, text: string, start?: number, end = start) => {
+  input.focus()
+
+  if (text) {
+    await userEvent.keyboard(text)
+  }
+
+  if (start !== undefined) {
+    input.setSelectionRange(start, end ?? start)
+  }
+}
+
+afterEach(() => {
+  document.body.replaceChildren()
+})
+
+describe('typing', () => {
+  it('D3 formats while the user types and reports each accepted character once', async () => {
+    const { input, changes, mask } = setup()
+
+    await fill(input, '123456789')
+
+    expect(input.value).toBe('+48 123 456 789')
+    expect(caret(input)).toEqual([15, 15])
+    expect(changes.map(state => state.raw)).toEqual([
+      '1',
+      '12',
+      '123',
+      '1234',
+      '12345',
+      '123456',
+      '1234567',
+      '12345678',
+      '123456789'
+    ])
+    expect(mask.complete).toBe(true)
+  })
+
+  it('R1 keeps a typed digit that equals a fixed character', async () => {
+    const { input } = setup()
+
+    await fill(input, '48')
+
+    expect(input.value).toBe('+48 48')
+  })
+
+  it('D8 restores the value and the caret after a rejected character and reports nothing', async () => {
+    const { input, changes } = setup()
+
+    await fill(input, '123', 5)
+    changes.length = 0
+    await userEvent.keyboard('x')
+
+    expect(input.value).toBe('+48 123')
+    expect(caret(input)).toEqual([5, 5])
+    expect(changes).toEqual([])
+  })
+
+  it('D8 keeps the caret where it was after a rejected Backspace', async () => {
+    const { input } = setup('00aa')
+
+    await fill(input, '12ab', 2)
+    await userEvent.keyboard('{Backspace}')
+
+    expect(input.value).toBe('12ab')
+    expect(caret(input)).toEqual([2, 2])
+  })
+
+  it('D3 shows the formatted value to a listener added before the mask', async () => {
+    const input = document.createElement('input')
+    const seen: string[] = []
+
+    document.body.append(input)
+    input.addEventListener('input', () => seen.push(input.value))
+    createMask(input, PHONE)
+    await fill(input, '12')
+
+    expect(seen).toEqual(['+48 1', '+48 12'])
+  })
+
+  it('E2 keeps a selected range when the typed character is rejected', async () => {
+    const { input } = setup()
+
+    await fill(input, '123456', 5, 9)
+    await userEvent.keyboard('x')
+
+    expect(input.value).toBe('+48 123 456')
+    expect(caret(input)).toEqual([5, 9])
+  })
+
+  it('E3 puts the caret after a character typed in the middle', async () => {
+    const { input } = setup()
+
+    await fill(input, '123456', 7)
+    await userEvent.keyboard('9')
+
+    expect(input.value).toBe('+48 123 945 6')
+    expect(caret(input)).toEqual([9, 9])
+  })
+
+  it('E1 replaces a selected range with the typed character', async () => {
+    const { input } = setup()
+
+    await fill(input, '123456789', 0, 15)
+    await userEvent.keyboard('7')
+
+    expect(input.value).toBe('+48 7')
+    expect(caret(input)).toEqual([5, 5])
+  })
+})
+
+describe('deleting', () => {
+  it('E6 Backspace right after a fixed character removes the character before it', async () => {
+    const { input } = setup()
+
+    await fill(input, '123456789', 8)
+    await userEvent.keyboard('{Backspace}')
+
+    expect(input.value).toBe('+48 124 567 89')
+    expect(caret(input)).toEqual([6, 6])
+  })
+
+  it('E7 Delete right before a fixed character removes the character after it', async () => {
+    const { input } = setup()
+
+    await fill(input, '123456789', 7)
+    await userEvent.keyboard('{Delete}')
+
+    expect(input.value).toBe('+48 123 567 89')
+    expect(caret(input)).toEqual([7, 7])
+  })
+
+  it('E6 Backspace inside the prefix removes nothing', async () => {
+    const { input, changes } = setup()
+
+    await fill(input, '123', 2)
+    changes.length = 0
+    await userEvent.keyboard('{Backspace}')
+
+    expect(input.value).toBe('+48 123')
+    expect(caret(input)).toEqual([2, 2])
+    expect(changes).toEqual([])
+  })
+
+  it('E4 Backspace on a selection removes its characters', async () => {
+    const { input } = setup()
+
+    await fill(input, '123456789', 5, 9)
+    await userEvent.keyboard('{Backspace}')
+
+    expect(input.value).toBe('+48 156 789')
+    expect(caret(input)).toEqual([5, 5])
+  })
+
+  it('E5 Backspace on a selected fixed character removes nothing', async () => {
+    const { input } = setup()
+
+    await fill(input, '123456789', 7, 8)
+    await userEvent.keyboard('{Backspace}')
+
+    expect(input.value).toBe('+48 123 456 789')
+    expect(caret(input)).toEqual([7, 7])
+  })
+
+  it('D5 deleting a word removes the characters the browser removed', async () => {
+    const { input } = setup()
+
+    await fill(input, '123456789')
+    await userEvent.keyboard(isMac ? '{Alt>}{Backspace}{/Alt}' : '{Control>}{Backspace}{/Control}')
+
+    expect(input.value).toBe('+48 123 456')
+    expect(caret(input)).toEqual([11, 11])
+  })
+
+  it('E4 emptying the field leaves an empty value', async () => {
+    const { input } = setup()
+
+    await fill(input, '1')
+    await userEvent.keyboard('{Backspace}')
+
+    expect(input.value).toBe('')
+  })
+})
+
+describe('clipboard', () => {
+  const copy = async (source: HTMLInputElement, text: string) => {
+    source.value = text
+    source.focus()
+    source.select()
+    await userEvent.copy()
+  }
+
+  it('R3 pastes a formatted number, an unformatted one and one with noise as the same value', async () => {
+    for (const text of ['+48 123 456 789', '48123456789', 'tel: 123-456-789']) {
+      const { input, other } = setup()
+
+      await copy(other, text)
+      input.focus()
+      await userEvent.paste()
+
+      expect(input.value).toBe('+48 123 456 789')
+      document.body.replaceChildren()
+    }
+  })
+
+  it('E1 pastes into the middle only what fits before the tail', async () => {
+    const { input, other } = setup()
+
+    await copy(other, '999')
+    await fill(input, '1234567', 4)
+    await userEvent.paste()
+
+    expect(input.value).toBe('+48 991 234 567')
+    expect(caret(input)).toEqual([6, 6])
+  })
+
+  it('E4 cut removes the selected characters and copies the formatted text', async () => {
+    const { input, other } = setup()
+
+    await fill(input, '123456789', 4, 11)
+    await userEvent.cut()
+
+    expect(input.value).toBe('+48 789')
+
+    other.focus()
+    await userEvent.paste()
+
+    expect(other.value).toBe('123 456')
+  })
+})
+
+describe('history', () => {
+  const undo = () => userEvent.keyboard('{ControlOrMeta>}z{/ControlOrMeta}')
+  const redo = () => userEvent.keyboard('{ControlOrMeta>}{Shift>}z{/Shift}{/ControlOrMeta}')
+
+  it('H2 undo and redo restore the value and the caret and send an input event', async () => {
+    const { input, events, changes } = setup()
+
+    await fill(input, '1234')
+    events.length = 0
+    changes.length = 0
+    await undo()
+
+    expect(input.value).toBe('+48 123')
+    expect(caret(input)).toEqual([7, 7])
+    expect(events).toEqual(['input:historyUndo'])
+
+    await undo()
+    await redo()
+
+    expect(input.value).toBe('+48 123')
+    expect(changes.map(state => state.raw)).toEqual(['123', '12', '123'])
+  })
+
+  it('H2 undo restores the selection the edit replaced', async () => {
+    const { input } = setup('00')
+
+    await fill(input, '12', 0, 1)
+    await userEvent.keyboard('9')
+
+    expect(input.value).toBe('92')
+
+    await undo()
+
+    expect(input.value).toBe('12')
+    expect(caret(input)).toEqual([0, 1])
+  })
+
+  it('D10 serves a historyUndo beforeinput and Ctrl+Y from its own history', async () => {
+    const { input } = setup()
+
+    await fill(input, '12')
+
+    const event = new InputEvent('beforeinput', {
+      inputType: 'historyUndo',
+      cancelable: true,
+      bubbles: true
+    })
+
+    input.dispatchEvent(event)
+
+    expect(event.defaultPrevented).toBe(true)
+    expect(input.value).toBe('+48 1')
+
+    await userEvent.keyboard('{Control>}y{/Control}')
+
+    expect(input.value).toBe('+48 12')
+  })
+
+  it('H3 setRaw, update and a write from outside clear the history', async () => {
+    for (const write of ['setRaw', 'update', 'outside'] as const) {
+      const { input, mask } = setup()
+
+      await fill(input, '12')
+
+      if (write === 'setRaw') {
+        mask.setRaw('55')
+      } else if (write === 'update') {
+        mask.update('00-00')
+      } else {
+        input.value = '+48 55'
+      }
+
+      const expected = input.value
+
+      await undo()
+
+      expect(input.value).toBe(expected)
+      document.body.replaceChildren()
+    }
+  })
+
+  it('H2 a new edit clears redo', async () => {
+    const { input } = setup()
+
+    await fill(input, '12')
+    await undo()
+    await userEvent.keyboard('9')
+    await redo()
+
+    expect(input.value).toBe('+48 19')
+  })
+
+  it('H3 setValue clears the history', async () => {
+    const { input, mask } = setup()
+
+    await fill(input, '12')
+    mask.setValue('555')
+    await undo()
+
+    expect(input.value).toBe('+48 555')
+  })
+
+  it('H1 keeps the last 100 edits', async () => {
+    const { input } = setup('0'.repeat(110))
+
+    await fill(input, '1'.repeat(105))
+
+    for (let step = 0; step < 105; step++) {
+      await undo()
+    }
+
+    expect(input.value).toBe('11111')
+  })
+
+  it('D10 undo with an empty history sends nothing', async () => {
+    const { input, events } = setup()
+
+    input.focus()
+    await undo()
+
+    expect(events).toEqual([])
+  })
+})
+
+describe('writes from outside', () => {
+  it('D14 formats the initial value without an event', () => {
+    const { input, events, changes } = setup(PHONE, { value: '123456789' })
+
+    expect(input.value).toBe('+48 123 456 789')
+    expect(events).toEqual([])
+    expect(changes).toEqual([])
+  })
+
+  it('D11 reads a value written by script before the next edit', async () => {
+    const { input, mask } = setup()
+
+    input.value = '123'
+
+    expect(mask.raw).toBe('123')
+    expect(mask.formatted).toBe('+48 123')
+
+    input.focus()
+    input.setSelectionRange(3, 3)
+    await userEvent.keyboard('4')
+
+    expect(input.value).toBe('+48 123 4')
+  })
+
+  it('D11 reads a value written by script when the next thing that happens is an edit', async () => {
+    const { input } = setup()
+
+    input.value = '123'
+    input.focus()
+    input.setSelectionRange(3, 3)
+    await userEvent.keyboard('4')
+
+    expect(input.value).toBe('+48 123 4')
+  })
+
+  it('D11 reports an edit that follows a write from outside once, also when a listener reads the state first', async () => {
+    const { input, mask, changes, form } = setup('0-00')
+
+    form.addEventListener('input', () => mask.raw, { capture: true })
+    input.value = '12'
+    input.focus()
+    input.setSelectionRange(2, 2)
+    await userEvent.keyboard('3')
+
+    expect(input.value).toBe('1-23')
+    expect(changes.map(state => state.raw)).toEqual(['123'])
+  })
+
+  it('D11 sync formats a value written from outside and leaves its own value alone', () => {
+    const { input, mask } = setup('0400')
+
+    mask.setRaw('12')
+    mask.sync()
+
+    expect(input.value).toBe('142')
+    expect(mask.raw).toBe('12')
+
+    input.value = '9-9'
+    mask.sync()
+
+    expect(input.value).toBe('949')
+  })
+
+  it('D4 puts the caret of a whole-value read after the characters left of the element caret', () => {
+    const { input, mask } = setup('00-00')
+    const write = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+
+    mask.setRaw('1234')
+    input.focus()
+    write.call(input, '129-34')
+    input.setSelectionRange(3, 3)
+    input.dispatchEvent(new InputEvent('input', { bubbles: true }))
+
+    expect(input.value).toBe('12-93')
+    expect(caret(input)).toEqual([4, 4])
+  })
+
+  it('D3 does not use a cancelled beforeinput for the next input event', async () => {
+    const { input, form } = setup('400')
+    const write = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+
+    form.addEventListener('beforeinput', event => event.preventDefault(), { once: true })
+    input.focus()
+    await userEvent.keyboard('4')
+
+    expect(input.value).toBe('')
+
+    write.call(input, '4')
+    input.dispatchEvent(new InputEvent('input', { bubbles: true }))
+
+    expect(input.value).toBe('')
+  })
+
+  it('D12 formats the default value after a reset when the mask was attached before the field was in the form', async () => {
+    const form = document.createElement('form')
+    const input = document.createElement('input')
+
+    input.setAttribute('value', '12')
+    createMask(input, '0-00')
+    form.append(input)
+    document.body.append(form)
+    await fill(input, '3')
+
+    expect(input.value).toBe('1-23')
+
+    input.setSelectionRange(1, 1)
+    await userEvent.keyboard('{Backspace}')
+
+    expect(input.value).toBe('2-3')
+    expect(caret(input)).toEqual([0, 0])
+
+    form.reset()
+    await vi.waitFor(() => expect(input.value).toBe('1-2'))
+  })
+
+  it('D4 formats a value that arrives with an input event and no beforeinput', () => {
+    const { input, changes } = setup()
+
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
+      input,
+      '123456789'
+    )
+    input.dispatchEvent(new InputEvent('input', { bubbles: true }))
+
+    expect(input.value).toBe('+48 123 456 789')
+    expect(changes.map(state => state.raw)).toEqual(['123456789'])
+  })
+
+  it('D3 leaves the selection of a field that has no focus alone', () => {
+    const { input, other, mask } = setup()
+    const setSelectionRange = vi.spyOn(input, 'setSelectionRange')
+
+    other.focus()
+    mask.setRaw('123')
+
+    expect(input.value).toBe('+48 123')
+    expect(setSelectionRange).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(other)
+  })
+
+  it('D9 setValue, setRaw and update report nothing', () => {
+    const { input, mask, changes, events } = setup()
+
+    mask.setValue('+48 111 222 333')
+    expect(input.value).toBe('+48 111 222 333')
+    mask.setRaw('48')
+    expect(input.value).toBe('+48 48')
+    mask.update('00-00')
+    expect(input.value).toBe('48')
+    expect(changes).toEqual([])
+    expect(events).toEqual([])
+  })
+
+  it('D12 formats the default value after a form reset', async () => {
+    const { input, form } = setup(PHONE, { value: '123456789' })
+
+    await fill(input, '')
+    await userEvent.keyboard('{Backspace}')
+    form.reset()
+    await vi.waitFor(() => expect(input.value).toBe('+48 123 456 789'))
+  })
+
+  it('D12 leaves the value alone when the reset is cancelled', async () => {
+    const { input, form } = setup(PHONE, { value: '123456789' })
+
+    form.addEventListener('reset', event => event.preventDefault())
+    input.value = '999'
+    form.dispatchEvent(new Event('reset', { bubbles: true, cancelable: true }))
+    await new Promise(resolve => {
+      setTimeout(resolve, 20)
+    })
+
+    expect(input.value).toBe('999')
+  })
+
+  it('D7 corrects a user edit past a value tracker on the element and writes silently through it', async () => {
+    const { input, mask } = setup()
+    const descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!
+    let tracked = input.value
+
+    Object.defineProperty(input, 'value', {
+      configurable: true,
+      get: () => descriptor.get!.call(input),
+      set(value: string) {
+        tracked = value
+        descriptor.set!.call(input, value)
+      }
+    })
+
+    await fill(input, '1')
+
+    expect(input.value).toBe('+48 1')
+    expect(tracked).toBe('')
+
+    mask.setRaw('22')
+
+    expect(tracked).toBe('+48 22')
+  })
+})
+
+describe('change event', () => {
+  it('D13 sends one change event on blur after an edit', async () => {
+    const { input, other, events } = setup()
+
+    await fill(input, '123')
+    other.focus()
+
+    expect(events.filter(type => type === 'change')).toEqual(['change'])
+  })
+
+  it('D13 sends one change event on blur after an undo alone', async () => {
+    const { input, other, events } = setup()
+
+    await fill(input, '123')
+    other.focus()
+    events.length = 0
+    input.focus()
+    await userEvent.keyboard('{ControlOrMeta>}z{/ControlOrMeta}')
+    other.focus()
+
+    expect(events).toEqual(['input:historyUndo', 'change'])
+  })
+
+  it('D13 sends no change event on blur after setRaw alone', () => {
+    const { input, other, events, mask } = setup()
+
+    input.focus()
+    mask.setRaw('123')
+    other.focus()
+
+    expect(events).toEqual([])
+  })
+
+  it('D13 sends no change event when the edits end at the value the field had on focus', async () => {
+    const { input, other, events } = setup()
+
+    await fill(input, '1')
+    await userEvent.keyboard('{Backspace}')
+    other.focus()
+
+    expect(events.filter(type => type === 'change')).toEqual([])
+  })
+})
+
+describe('lifecycle', () => {
+  it('D1 throws for an input type without a selection API', () => {
+    const input = document.createElement('input')
+
+    input.type = 'email'
+
+    expect(() => createMask(input, PHONE)).toThrow(TypeError)
+    expect(() => createMask(document.createElement('textarea') as never, PHONE)).toThrow(TypeError)
+  })
+
+  it('D2 returns the same instance for the same element and reports each edit once', async () => {
+    const { input, mask, changes } = setup()
+    const again = createMask(input, { mask: PHONE, onChange: state => changes.push(state) })
+
+    await fill(input, '1')
+
+    expect(again).toBe(mask)
+    expect(changes).toHaveLength(1)
+  })
+
+  it('D2 a second createMask updates the instance', () => {
+    const { input, mask } = setup()
+
+    mask.setRaw('1234')
+    createMask(input, '00-00')
+
+    expect(input.value).toBe('12-34')
+  })
+
+  it('D2 destroy removes every listener it added and a second destroy leaves a newer instance alone', () => {
+    const input = document.createElement('input')
+    const added: string[] = []
+    const removed: string[] = []
+
+    document.body.append(input)
+
+    for (const target of [input, document]) {
+      vi.spyOn(target, 'addEventListener').mockImplementation(type => {
+        added.push(type)
+      })
+      vi.spyOn(target, 'removeEventListener').mockImplementation(type => {
+        removed.push(type)
+      })
+    }
+
+    const first = createMask(input, PHONE)
+
+    first.destroy()
+
+    expect(added.length).toBeGreaterThan(0)
+    expect(removed).toEqual(added)
+
+    const second = createMask(input, PHONE)
+
+    first.destroy()
+
+    expect(createMask(input, PHONE)).toBe(second)
+    vi.restoreAllMocks()
+  })
+
+  it('D2 destroy removes the behavior and keeps the value', async () => {
+    const { input, mask } = setup()
+
+    await fill(input, '12')
+    mask.destroy()
+    await userEvent.keyboard('x')
+
+    expect(input.value).toBe('+48 12x')
+  })
+
+  it('S2 leaves an untouched required field empty', () => {
+    const { input } = setup(PHONE, { required: '' })
+
+    expect(input.validity.valueMissing).toBe(true)
+  })
+})

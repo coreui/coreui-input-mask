@@ -1,0 +1,285 @@
+# Architecture
+
+`@coreui/input-mask` is two layers in one package:
+
+- **the engine** (`src/mask.ts`, `src/state.ts`): pure functions over strings.
+  It compiles a pattern, reads text into the pattern's slots, and turns a state
+  plus an edit into the next state. It needs no DOM.
+- **the DOM adapter** (`src/dom.ts`): attaches the engine to an existing
+  `<input>`. It adds no element, no CSS and no attribute.
+
+This file is the behavior contract. Every rule has a spec in
+`packages/input-mask/tests` with the rule's number in its title, and a behavior
+change starts with a change here. The first release covers fixed patterns only:
+no optional or repeating sections, numbers, dates, regular-expression or dynamic
+masks, eager literals, placeholders or overwrite mode.
+
+## 1. Pattern
+
+A pattern is a string. Each code point is one **slot**:
+
+| pattern char | slot | accepts |
+| --- | --- | --- |
+| `0` | token | one ASCII digit `[0-9]` |
+| `a` | token | one letter, `\p{L}` |
+| `*` | token | one letter or ASCII digit |
+| a key of `tokens` | token | what its `RegExp` accepts, tested against one code point |
+| `\x` | literal `x` | — |
+| anything else | literal | — |
+
+- P1. `tokens: Record<string, RegExp | { test: RegExp, transform(char): string }>`
+  adds or replaces token characters; a key is exactly one code point. `transform`
+  runs before `test` (upper-casing), has to be idempotent, and a result that is
+  not exactly one code point is not accepted (`ß` → `SS`). The `g` and `y` flags
+  are stripped at compile time, so a token never carries `lastIndex`. `\` is
+  always the escape and cannot be a token key.
+- P2. A token accepts exactly one code point. A character made of several code
+  points (base + combining mark, ZWJ emoji) is not accepted as a unit: its code
+  points are offered one by one. Half of a surrogate pair is never accepted.
+- P3. A pattern with no token slot, or one ending in a lone `\`, throws
+  `TypeError` at compile time.
+- P4. Compiling is pure and needs no DOM. The compiled mask is read-only by its
+  types; it is not frozen.
+
+## 2. State
+
+```ts
+type MaskState = {
+  raw: string        // accepted token characters, in order, no literals
+  formatted: string  // what the field shows; derived from raw, never stored apart
+  selection: { start: number, end: number, direction: 'forward' | 'backward' | 'none' }
+  complete: boolean  // every token slot is filled
+}
+```
+
+- S1. `raw` is the only source of truth. Token slots fill from the left with no
+  holes: `raw[i]` sits in token slot `i` and that slot accepts it.
+- S2. `formatted` is a function of `raw` and the mask (**lazy literals**): a
+  literal is shown when a filled token slot follows it, and the literals after
+  the last token slot are shown when that slot is filled. Empty `raw` gives
+  `''`, so a field with nothing typed is empty for `required`.
+- S3. `selection` is in UTF-16 offsets of `formatted`, `0 ≤ start ≤ end ≤
+  formatted.length`. Any offset is allowed, also inside a literal run: the
+  library never moves a caret the user placed.
+- S4. `rawIndex(p)` = number of token characters in `formatted.slice(0, p)`. An
+  offset inside a surrogate pair counts as the offset before the pair, for the
+  edit and for the caret that results from it.
+- S5. There is no `valid` flag and no typed value in this release: for a pattern
+  the semantic value is `raw`.
+
+## 3. Reading text
+
+Three readers turn text into token characters for slots starting at slot `i`.
+All stop when the mask is full.
+
+- R1. **Data reader** (one typed character, `setRaw`, `update`): each code point
+  is offered to the next free slot; accepted → stored; not accepted → dropped.
+  Literals are never matched, so typing `4` into an empty `+48 000 000 000`
+  gives `+48 4`.
+- R2. **Formatted reader** (the field's own value after an edit the adapter
+  could not attribute, `unformat`): walks the mask. A code point equal to a
+  literal that still stands between the current position and the next token
+  slot consumes the literals up to and including it. Otherwise a code point the
+  slot accepts is stored (the remaining literals of the run are skipped) and
+  any other code point is dropped as noise, without skipping a literal.
+  The literals that already stand left of the selection start are not matched
+  again (`0400`, `1423` with `23` selected, paste `4-5` → `1445`).
+- R3. **Text reader** (paste, drop, `setValue`, initial value, form reset, a
+  value written from outside, `format`, a typed insertion longer than one code
+  point): when every code point of the text is accepted as data and the text is
+  no longer than the free slots, it is data (R1); otherwise it is read with R2.
+  `+48 123 456 789`, `+48123456789`, `48123456789`, `123456789` and
+  `tel:+48 123 456 789` all read as `123456789`; `812345678` and `481234567`
+  are nine digits for nine slots and stay as they are.
+
+## 4. Edits
+
+`applyEdit(mask, state, edit) → state`. Pure. Returns the **same object** when
+nothing changes.
+
+```ts
+type Edit =
+  | { type: 'insert', text: string }           // one code point: R1, longer: R3
+  | { type: 'paste', text: string }            // R3
+  | { type: 'deleteBackward' }
+  | { type: 'deleteForward' }
+  | { type: 'select', start: number, end: number, direction?: … }
+```
+
+Let `i = rawIndex(start)`, `j = rawIndex(end)`, `head = raw[0, i)`, `tail = raw[j, …)`.
+
+- E1. **Insert / paste.** `read` = what the reader accepts for slots from `i`.
+  The edit keeps the longest prefix `read[0, k)` such that `head + read[0, k) +
+  tail` fits the mask with every tail character in a slot that accepts it. The
+  tail is never dropped or truncated by an insertion.
+- E2. No such prefix with `k ≥ 1` → **rejected**: the state is returned
+  unchanged, selection included (a selected range is not deleted by a rejected
+  character). Every `k` is tried from the longest down: `0a0` with `1`, paste
+  `2B` at 0 gives `2B1` although `21` does not fit.
+- E3. After an accepted insertion the caret is collapsed right after the last
+  inserted character in the new `formatted` (before any literal that follows).
+- E4. **Delete with a range that holds token characters** (`i < j`): they are
+  removed; the caret collapses to `min(start, formatted.length)`.
+- E5. **Delete with a range that holds no token character** (only literals
+  selected): nothing is removed; the selection collapses to `start`.
+- E6. **`deleteBackward`, collapsed at `p`**: removes `raw[i - 1]`; nothing when
+  `i = 0`. The caret goes to `min(offset the removed character had, formatted.length)`.
+  Backspace right after a literal therefore removes the character before that
+  literal.
+- E7. **`deleteForward`, collapsed at `p`**: removes `raw[i]`; nothing when `i =
+  raw.length`. The caret stays at `min(p, formatted.length)`.
+- E8. **A removal never changes a character it did not target.** The characters
+  after the removed ones move left; when one of them lands in a slot that does
+  not accept it, the removal is rejected like E2 (`00aa`, `12AB`, Backspace at 2
+  → unchanged; selecting `2AB` and deleting works). Matters only for masks
+  that mix token kinds.
+- E9. `select` clamps to `[0, formatted.length]` and orders `start ≤ end`; an
+  offset that is not a number counts as 0.
+
+### `+48 000 000 000` with `raw = 123456789`
+
+`formatted = '+48 123 456 789'`; offsets: `+`0 `4`1 `8`2 ` `3 `1`4 `2`5 `3`6 ` `7
+`4`8 `5`9 `6`10 ` `11 `7`12 `8`13 `9`14, end 15.
+
+| caret `p` | Backspace removes → caret | Delete removes → caret |
+| --- | --- | --- |
+| 0, 1, 2, 3, 4 | nothing → `p` | `1` → `p` |
+| 5 | `1` → 4 | `2` → 5 |
+| 6 | `2` → 5 | `3` → 6 |
+| 7 | `3` → 6 | `4` → 7 |
+| 8 | `3` → 6 | `4` → 8 |
+| 9 | `4` → 8 | `5` → 9 |
+| 10 | `5` → 9 | `6` → 10 |
+| 11 | `6` → 10 | `7` → 11 |
+| 12 | `6` → 10 | `7` → 12 |
+| 13 | `7` → 12 | `8` → 13 |
+| 14 | `8` → 13 | `9` → 14 |
+| 15 | `9` → 14 | nothing → 15 |
+
+The separator between `123` and `456` cannot be deleted on its own: Backspace at
+8 removes `3`, Delete at 7 removes `4`, and selecting only the space and
+pressing either key removes nothing (E5).
+
+## 5. History
+
+- H1. The library keeps its own undo stack: at most 100 entries of `{ raw,
+  selection }`. A write to `value` from script breaks the browser's own stack,
+  so native undo is not relied on.
+- H2. Every user edit that changes `raw` pushes the state before it, with the
+  selection the field had when the edit began. Undo and redo restore `raw` and
+  that selection. A new edit clears redo.
+- H3. `setValue`, `setRaw`, `update`, a form reset and an external write clear
+  the history.
+
+## 6. DOM adapter
+
+`createMask(element, pattern | options) → instance`.
+
+- D1. `element` is an `<input>` of type `text`, `tel`, `search`, `url` or
+  `password`. Anything else throws `TypeError`: other types have no selection
+  API. The type is never changed.
+- D2. `createMask` on an element that already has an instance updates that
+  instance and returns it; listeners are attached once. `destroy()` removes
+  every listener and leaves the value as it is; a second `destroy()` does
+  nothing, also when a newer instance holds the element.
+- D3. **The browser edits first; the mask reconciles in `input`.** Nothing is
+  cancelled in `beforeinput` except history. One path serves cancelable and
+  non-cancelable events, Android keyboards and autofill. An edit is a
+  transaction: `beforeinput` (or `compositionstart`) records the input type and
+  the selection before the edit, and `input` (or `compositionend`) resolves it
+  against the state from before the edit. While a transaction is open the
+  element's value is not compared with the state (D11). A `beforeinput` that
+  another listener cancelled opens nothing. The listeners are added in the
+  capture phase, so a listener on the element itself, also one added before the
+  mask, already reads the formatted value. Known gap: a `beforeinput` that is
+  neither cancelled nor followed by `input` (the browser refused the edit, for
+  example at `maxlength`) stays open until the next `beforeinput`.
+- D4. Resolving an insertion: when the element's value equals the previous
+  `formatted` with the recorded selection replaced by some text, that text is
+  applied as `insert` (`paste` for `insertFromPaste`, `insertFromDrop`,
+  `insertFromYank`). Otherwise, and for `insertReplacementText`, for an `input`
+  with no `beforeinput` (autofill) and for an input type that does not start
+  with `insert` or `delete`, the whole value is read with the formatted reader and the caret is put
+  after as many token characters as stand left of the element's caret.
+- D5. Resolving a deletion: a selected range is deleted (E4, E5). With a
+  collapsed selection the range the browser removed is the one that starts at
+  the element's caret; when it holds a token character it is deleted, when it
+  holds only literals the edit is E6 or E7 at the recorded caret. This covers
+  character, word and line deletion. A value that is not the previous value
+  minus that range falls back to the whole-value read of D4.
+- D6. Composition: nothing is reconciled between `compositionstart` and
+  `compositionend`; `compositionend` resolves one insertion (D4) against the
+  selection recorded at `compositionstart`, so one committed character is read
+  as data (R1). `input` events that carry `isComposing` are ignored.
+  Not measured: the order of the last `input` and `compositionend` in Safari and
+  on Android keyboards; no IME run exists in the suite.
+- D7. A correction of a user edit is written through the `value` setter of the
+  element's prototype, not the element's own property, so React's tracker on the
+  element still holds the value from before the edit and React fires
+  `onChange`. A silent write (`setValue`, `setRaw`, `update`, `sync`, reset,
+  initialization) goes through the element's own property, so the tracker
+  follows it. No descriptor is replaced.
+- D8. A rejected edit restores the previous value and selection; `onChange` is
+  not called.
+- D3a. The selection is written only while the field has focus (Safari moves
+  focus on `setSelectionRange`).
+- D9. `onChange(state)` is called once per user edit, undo or redo that changes
+  `raw`, after the element holds the new value. It is not called for `setValue`, `setRaw`, `update`, initialization or
+  a form reset.
+- D10. Undo and redo: `beforeinput` with `historyUndo` / `historyRedo` is
+  cancelled and served from H1; so is Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z and Ctrl+Y on
+  `keydown`, because the browser sends no `historyUndo` when its own stack is
+  empty. The adapter dispatches an `input` event (`inputType: 'historyUndo'` /
+  `'historyRedo'`) after applying it; with nothing to undo it does nothing.
+- D11. In `beforeinput`, `compositionstart` and every getter, with no
+  transaction open, the instance compares the element's value with
+  `state.formatted`; when they differ (a write from outside) the state is read
+  again from the element with the text reader and the history is cleared. The
+  element is not rewritten until the next user edit or `sync()`; that next edit
+  is resolved by the whole-value read of D4, because its offsets are those of
+  the unformatted value. Getters also read the element's selection into
+  `state.selection` while the field has focus.
+- D12. Form reset: a `reset` listener on the element's document and on its root
+  node at the time of attaching (a field moved into a shadow tree afterwards is
+  not covered); after the
+  browser restores the default value (`setTimeout`: there is no after-reset
+  event) and unless the event was cancelled,
+  the value is read with the text reader and written back formatted.
+- D13. `change`. Measured 2026-12-18 in Chromium and Firefox (Playwright 1.66):
+  the browser still fires `change` on blur after the mask rewrote the value in
+  `input`, but not when the only change since focus was an undo or redo, which
+  the adapter writes itself. So on blur the adapter dispatches `change` when a
+  user edit changed `raw` since the last trusted `change` or focus and the value
+  differs from the value then. WebKit runs in CI only.
+- D14. Initial value: a non-empty element value is read with the text reader and
+  written back formatted, with no event.
+- D15. Importing the package touches neither `window` nor `document`.
+
+Instance:
+
+```ts
+instance.formatted   // = element value after sync
+instance.raw
+instance.complete
+instance.state
+instance.setValue(text)   // text reader; no events
+instance.setRaw(raw)      // data reader; no events
+instance.update(pattern | options)  // refits raw into the new mask with the data reader
+instance.sync()           // D11 now, and writes the formatted value back; no-op when nothing was written from outside
+instance.destroy()
+```
+
+## 7. Pure API
+
+```ts
+compileMask(pattern, options?) → Mask
+createState(mask, text?) → MaskState      // text reader
+applyEdit(mask, state, edit) → MaskState
+format(text, pattern | mask) → string     // R3, then S2
+unformat(text, pattern | mask) → string   // R2, raw
+```
+
+`format(format(x)) === format(x)` and `unformat(format(x))` is the raw value,
+for every `x`, except when the formatted value shows only characters the
+tokens accept and is no longer than the slots (`0400` or `0400-` with `12` →
+`142`): R3 reads that as data.

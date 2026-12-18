@@ -1,0 +1,423 @@
+import { type Mask, type MaskOptions, compileMask } from './mask.ts'
+import {
+  type MaskSelection,
+  type MaskState,
+  applyEdit,
+  createState,
+  createStateFromFormatted,
+  createStateFromRaw,
+  rawIndex
+} from './state.ts'
+
+export type InputMaskOptions = MaskOptions & {
+  mask: string
+  onChange?: (state: MaskState) => void
+}
+
+export type InputMask = {
+  readonly formatted: string
+  readonly raw: string
+  readonly complete: boolean
+  readonly state: MaskState
+  setValue(text: string): void
+  setRaw(raw: string): void
+  update(options: string | InputMaskOptions): void
+  sync(): void
+  destroy(): void
+}
+
+type Transaction = { type: string; event?: InputEvent; composing?: boolean }
+type Snapshot = { raw: string; selection: MaskSelection }
+
+const TYPES = new Set(['text', 'tel', 'search', 'url', 'password'])
+const PASTE = new Set([
+  'insertFromPaste',
+  'insertFromPasteAsQuotation',
+  'insertFromDrop',
+  'insertFromYank'
+])
+const HISTORY_LIMIT = 100
+
+const instances = new WeakMap<HTMLInputElement, InputMask>()
+
+const nativeSetter = (element: HTMLInputElement) => {
+  let prototype: object | null = Object.getPrototypeOf(element)
+
+  while (prototype) {
+    const setter = Object.getOwnPropertyDescriptor(prototype, 'value')?.set
+
+    if (setter) {
+      return setter
+    }
+
+    prototype = Object.getPrototypeOf(prototype)
+  }
+
+  throw new TypeError('Input mask needs an element with a native value setter.')
+}
+
+const spliced = (previous: string, value: string, start: number, end: number) => {
+  const after = previous.length - end
+
+  return value.length >= start + after &&
+    value.startsWith(previous.slice(0, start)) &&
+    value.endsWith(previous.slice(end)) ?
+    value.slice(start, value.length - after) :
+    undefined
+}
+
+const removedRange = (previous: string, value: string, caret: number) => {
+  const removed = previous.length - value.length
+  const start = Math.min(caret, value.length)
+
+  return removed > 0 && spliced(previous, value, start, start + removed) === '' ?
+    { start, end: start + removed } :
+    undefined
+}
+
+export function createMask(
+  element: HTMLInputElement,
+  options: string | InputMaskOptions
+): InputMask {
+  const existing = instances.get(element)
+
+  if (existing) {
+    existing.update(options)
+
+    return existing
+  }
+
+  if (element.localName !== 'input' || !TYPES.has(element.type)) {
+    throw new TypeError('Input mask needs an <input> of type text, tel, search, url or password.')
+  }
+
+  const setValue = nativeSetter(element)
+  let mask: Mask
+  let onChange: InputMaskOptions['onChange']
+  let state: MaskState
+  const past: Snapshot[] = []
+  const future: Snapshot[] = []
+  let open: Transaction | undefined
+  let dispatching = false
+  let dirty = false
+  let committed = ''
+  let destroyed = false
+
+  const configure = (next: string | InputMaskOptions) => {
+    const config = typeof next === 'string' ? { mask: next } : next
+
+    mask = compileMask(config.mask, config)
+    onChange = config.onChange
+  }
+
+  const focused = () => (element.getRootNode() as Document | ShadowRoot).activeElement === element
+
+  const transaction = () => {
+    if (open?.event?.defaultPrevented) {
+      open = undefined
+    }
+
+    return open
+  }
+
+  const clearHistory = () => {
+    past.length = 0
+    future.length = 0
+  }
+
+  const write = (next: MaskState, user: boolean) => {
+    state = next
+
+    if (element.value !== next.formatted) {
+      if (user) {
+        setValue.call(element, next.formatted)
+      } else {
+        element.value = next.formatted
+      }
+    }
+
+    if (focused()) {
+      const { start, end, direction } = next.selection
+
+      if (element.selectionStart !== start || element.selectionEnd !== end) {
+        element.setSelectionRange(start, end, direction)
+      }
+    }
+  }
+
+  const adopt = () => {
+    if (transaction() || element.value === state.formatted) {
+      return false
+    }
+
+    state = createState(mask, element.value)
+    clearHistory()
+
+    return true
+  }
+
+  const readSelection = () => {
+    const start = element.selectionStart ?? state.formatted.length
+
+    state = applyEdit(mask, state, {
+      type: 'select',
+      start,
+      end: element.selectionEnd ?? start,
+      direction: element.selectionDirection ?? 'none'
+    })
+  }
+
+  const current = () => {
+    if (!adopt() && !transaction() && focused()) {
+      readSelection()
+    }
+
+    return state
+  }
+
+  const begin = (type: string, event?: InputEvent) => {
+    open = undefined
+
+    if (adopt()) {
+      open = { type: '', event }
+    } else {
+      readSelection()
+      open = { type, event }
+    }
+  }
+
+  const silent = (next: MaskState) => {
+    open = undefined
+    clearHistory()
+    write(next, false)
+  }
+
+  const resolve = (base: MaskState, type = ''): MaskState => {
+    const { value } = element
+    const { start, end } = base.selection
+    const caret = element.selectionEnd ?? value.length
+    const select = (from: number, to: number) =>
+      applyEdit(mask, base, { type: 'select', start: from, end: to })
+
+    if (type.startsWith('delete')) {
+      const range = start === end ? removedRange(base.formatted, value, caret) : { start, end }
+
+      if (range && spliced(base.formatted, value, range.start, range.end) === '') {
+        const holdsToken =
+          rawIndex(mask, base.raw, range.start) !== rawIndex(mask, base.raw, range.end)
+        const next = applyEdit(mask, holdsToken ? select(range.start, range.end) : base, {
+          type: type.includes('Forward') ? 'deleteForward' : 'deleteBackward'
+        })
+
+        return holdsToken && next.raw === base.raw ? base : next
+      }
+    } else if (type.startsWith('insert') && type !== 'insertReplacementText') {
+      const text = spliced(base.formatted, value, start, end)
+
+      if (text !== undefined) {
+        return applyEdit(mask, base, { type: PASTE.has(type) ? 'paste' : 'insert', text })
+      }
+    }
+
+    return createStateFromFormatted(mask, value, caret)
+  }
+
+  const reconcile = (type?: string) => {
+    const before = state
+    const next = resolve(before, type)
+
+    open = undefined
+
+    if (next.raw !== before.raw) {
+      past.push({ raw: before.raw, selection: before.selection })
+      past.splice(0, past.length - HISTORY_LIMIT)
+      future.length = 0
+      dirty = true
+    }
+
+    write(next, true)
+
+    if (next.raw !== before.raw) {
+      onChange?.(state)
+    }
+  }
+
+  const restore = (from: Snapshot[], to: Snapshot[], inputType: string) => {
+    const before = current()
+    const snapshot = from.pop()
+
+    if (!snapshot) {
+      return
+    }
+
+    to.push({ raw: before.raw, selection: before.selection })
+    dirty = true
+    write(createStateFromRaw(mask, snapshot.raw, snapshot.selection), true)
+    onChange?.(state)
+    dispatching = true
+    element.dispatchEvent(new InputEvent('input', { bubbles: true, inputType }))
+    dispatching = false
+  }
+
+  const undo = () => restore(past, future, 'historyUndo')
+  const redo = () => restore(future, past, 'historyRedo')
+
+  const onBeforeInput = (event: InputEvent) => {
+    if (open?.composing || event.isComposing) {
+      return
+    }
+
+    open = undefined
+
+    if (event.inputType === 'historyUndo') {
+      event.preventDefault()
+      undo()
+    } else if (event.inputType === 'historyRedo') {
+      event.preventDefault()
+      redo()
+    } else {
+      begin(event.inputType, event)
+    }
+  }
+
+  const onInput = (event: Event) => {
+    if (!dispatching && !open?.composing && !(event as InputEvent).isComposing) {
+      reconcile(transaction()?.type)
+    }
+  }
+
+  const onCompositionStart = () => {
+    begin('insertCompositionText')
+    open!.composing = true
+  }
+
+  const onCompositionEnd = () => {
+    reconcile(open?.type)
+  }
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (open?.composing || event.isComposing || event.altKey || !(event.ctrlKey || event.metaKey)) {
+      return
+    }
+
+    const key = event.key.toLowerCase()
+    const isRedo = key === 'y' ? event.ctrlKey && !event.metaKey : key === 'z' && event.shiftKey
+
+    if (!isRedo && (key !== 'z' || event.shiftKey)) {
+      return
+    }
+
+    event.preventDefault()
+
+    if (isRedo) {
+      redo()
+    } else {
+      undo()
+    }
+  }
+
+  const onFocus = () => {
+    committed = element.value
+    dirty = false
+  }
+
+  const onChangeEvent = (event: Event) => {
+    if (event.isTrusted) {
+      committed = element.value
+      dirty = false
+    }
+  }
+
+  const onBlur = () => {
+    if (dirty && element.value !== committed) {
+      committed = element.value
+      dirty = false
+      element.dispatchEvent(new Event('change', { bubbles: true }))
+    }
+  }
+
+  const onReset = (event: Event) => {
+    if (event.target !== element.form) {
+      return
+    }
+
+    setTimeout(() => {
+      if (!destroyed && !event.defaultPrevented) {
+        silent(createState(mask, element.value))
+      }
+    })
+  }
+
+  const listeners: Array<[EventTarget, string, EventListener]> = [
+    [element, 'beforeinput', onBeforeInput as EventListener],
+    [element, 'input', onInput],
+    [element, 'compositionstart', onCompositionStart],
+    [element, 'compositionend', onCompositionEnd],
+    [element, 'keydown', onKeyDown as EventListener],
+    [element, 'focus', onFocus],
+    [element, 'change', onChangeEvent],
+    [element, 'blur', onBlur],
+    ...[...new Set([element.ownerDocument, element.getRootNode()])].map(
+      (root): [EventTarget, string, EventListener] => [root, 'reset', onReset]
+    )
+  ]
+
+  const instance: InputMask = {
+    get formatted() {
+      return current().formatted
+    },
+    get raw() {
+      return current().raw
+    },
+    get complete() {
+      return current().complete
+    },
+    get state() {
+      return current()
+    },
+    setValue(text) {
+      silent(createState(mask, text))
+    },
+    setRaw(raw) {
+      silent(createStateFromRaw(mask, raw))
+    },
+    update(next) {
+      const { raw } = current()
+
+      configure(next)
+      silent(createStateFromRaw(mask, raw))
+    },
+    sync() {
+      open = undefined
+
+      if (adopt()) {
+        write(state, false)
+      }
+    },
+    destroy() {
+      if (destroyed) {
+        return
+      }
+
+      destroyed = true
+      instances.delete(element)
+
+      for (const [target, type, listener] of listeners) {
+        target.removeEventListener(type, listener, true)
+      }
+    }
+  }
+
+  configure(options)
+  state = createState(mask!, element.value)
+  write(state, false)
+  committed = element.value
+
+  for (const [target, type, listener] of listeners) {
+    target.addEventListener(type, listener, { capture: true })
+  }
+
+  instances.set(element, instance)
+
+  return instance
+}
