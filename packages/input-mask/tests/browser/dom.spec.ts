@@ -722,6 +722,28 @@ describe('writes from outside', () => {
     await vi.waitFor(() => expect(input.value).toBe('1-2'))
   })
 
+  it('D11 sync between beforeinput and input leaves the edit in progress alone', async () => {
+    const { input, mask } = setup('00-00')
+
+    input.addEventListener('beforeinput', () => mask.sync())
+    mask.setRaw('1234')
+    input.focus()
+    input.setSelectionRange(0, 0)
+    await userEvent.keyboard('5')
+
+    expect(input.value).toBe('12-34')
+    expect(caret(input)).toEqual([0, 0])
+  })
+
+  it('D4 leaves the selection alone for an input event that changed nothing', async () => {
+    const { input } = setup()
+
+    await fill(input, '123456', 5, 9)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+
+    expect(caret(input)).toEqual([5, 9])
+  })
+
   it('D11 keeps a value written from outside when the character typed after it is rejected', async () => {
     const { input, mask } = setup()
 

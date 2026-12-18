@@ -55,6 +55,10 @@ const { ref } = useInputMask({ mask, onValueChange: state => setRaw(state.raw) }
 <input ref={ref} value={text} onChange={event => setText(event.currentTarget.value)} />
 ```
 
+A value that is not formatted is formatted in the field and reported through
+`onChange`, and `onValueChange` also tells you the raw value when it changes
+without an edit: a default value, a new mask, a value you set from outside.
+
 Do not derive `value` from the raw value (`value={format(raw, mask)}`): React
 would write the old text back while an IME composition is in progress.
 

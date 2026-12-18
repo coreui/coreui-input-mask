@@ -220,6 +220,7 @@ export default [
     files: ['**/tests/**'],
     rules: {
       'no-await-in-loop': 'off',
+      'no-return-assign': 'off',
       'unicorn/consistent-function-scoping': 'off',
       'unicorn/no-unnecessary-parameters': 'off'
     }
