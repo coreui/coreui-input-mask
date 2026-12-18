@@ -1,0 +1,79 @@
+{
+  "name": "@coreui/angular-input-mask",
+  "description": "Angular directive for CoreUI Input Mask: headless input masking for any text input, with Reactive, template-driven and Signal Forms",
+  "version": "0.0.0",
+  "keywords": [
+    "angular",
+    "coreui",
+    "directive",
+    "forms",
+    "headless",
+    "input-mask",
+    "mask"
+  ],
+  "homepage": "https://coreui.io",
+  "bugs": {
+    "url": "https://github.com/coreui/coreui-input-mask/issues"
+  },
+  "author": "The CoreUI Team (https://github.com/orgs/coreui/people)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/coreui/coreui-input-mask.git",
+    "directory": "packages/angular-input-mask"
+  },
+  "license": "MIT",
+  "sideEffects": false,
+  "module": "dist/fesm2022/coreui-angular-input-mask.mjs",
+  "typings": "dist/types/coreui-angular-input-mask.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/types/coreui-angular-input-mask.d.ts",
+      "default": "./dist/fesm2022/coreui-angular-input-mask.mjs"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "rimraf dist && ng-packagr -p ng-package.json -c tsconfig.lib.json",
+    "test": "npm-run-all typecheck test-unit test-browser",
+    "test-browser": "vitest run --project browser",
+    "test-unit": "vitest run --project unit",
+    "typecheck": "ngc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@coreui/input-mask": "0.0.0",
+    "tslib": "^2.8.1"
+  },
+  "peerDependencies": {
+    "@angular/core": "^22.0.0",
+    "@angular/forms": "^22.0.0"
+  },
+  "devDependencies": {
+    "@analogjs/vite-plugin-angular": "^3.2.0",
+    "@angular/aria": "^22.3.4",
+    "@angular/build": "^22.3.2",
+    "@angular/cdk": "^22.3.4",
+    "@angular/common": "^22.3.4",
+    "@angular/compiler": "^22.3.4",
+    "@angular/compiler-cli": "^22.3.4",
+    "@angular/core": "^22.3.4",
+    "@angular/forms": "^22.3.4",
+    "@angular/platform-browser": "^22.3.4",
+    "@angular/platform-server": "^22.3.4",
+    "@angular/router": "^22.3.4",
+    "@coreui/angular": "^5.7.47",
+    "@coreui/coreui": "^5.10.0",
+    "@coreui/icons-angular": "~5.7.47",
+    "@types/node": "^26.6.12",
+    "@vitest/browser-playwright": "^5.1.2",
+    "ng-packagr": "^22.3.0",
+    "npm-run-all": "^4.1.5",
+    "playwright": "^1.66.1",
+    "rimraf": "^6.0.1",
+    "rxjs": "^7.8.2",
+    "vitest": "^5.1.2",
+    "zone.js": "^0.16.3"
+  },
+  "type": "module"
+}

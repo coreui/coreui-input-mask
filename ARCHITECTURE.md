@@ -314,6 +314,7 @@ instance.destroy()
 ```ts
 compileMask(pattern, options?) → Mask
 createState(mask, text?) → MaskState      // text reader
+createStateFromRaw(mask, raw, selection?) → MaskState // raw value, R1
 applyEdit(mask, state, edit) → MaskState
 format(text, pattern | mask) → string     // R3, then S2
 unformat(text, pattern | mask) → string   // R2, raw
@@ -521,3 +522,80 @@ useInputMask(field, { mask: '+48 000 000 000', onValueChange, onReject })
   anything on the server; the page renders a formatted value itself with
   `format()`.
 - V9. Vue 3.4 and later; the suite runs on the current 3.5.
+
+## 11. Angular adapter (`@coreui/angular-input-mask`)
+
+A standalone directive over `createMask`; no masking logic of its own. It is
+the input's `ControlValueAccessor`, so Reactive Forms, `ngModel` and Signal
+Forms talk to the mask and not to the field.
+
+```html
+<input cFormControl cInputMask="+48 000 000 000" formControlName="phone" />
+<input [cInputMask]="{ mask: '00/00/0000', maskPlaceholder: '_' }" cInputMaskModel="formatted" [(ngModel)]="date" />
+<input cInputMask="000-000" #code="cInputMask" (cInputMaskValueChange)="save($event.raw)" />
+{{ code.raw() }} {{ code.complete() }}
+```
+
+- N1. **Directive.** `InputMaskDirective`, selector `input[cInputMask]`,
+  exported as `cInputMask`. Inputs: `cInputMask` (a pattern string or
+  `{ mask, tokens, maskPlaceholder }`; `null` or `''` for no mask) and
+  `cInputMaskModel` (`'raw'` by default, or `'formatted'`). Outputs:
+  `cInputMaskValueChange` (the state) and `cInputMaskReject`
+  (`{ text, state }`), both for edits of the user only. Signals on the
+  instance, current after every write, edit and change of the mask:
+  `formatted`, `raw`, `complete`. Without a mask they are empty.
+- N2. **Attach.** The mask is created when the inputs are first read, in the
+  browser only, outside the Angular zone. A changed `mask`, `tokens` or
+  `maskPlaceholder` (by identity) calls `update()` with all three. An empty mask
+  destroys the instance: the field is a plain text field and the directive
+  passes its text to the control the way Angular's default accessor does,
+  holding it during a composition unless `COMPOSITION_BUFFER_MODE` or Android
+  turns that off. An input of
+  another type than text, tel, search, url or password throws a `TypeError`:
+  the directive would replace Angular's accessor for that type. Another custom
+  accessor on the same element is not supported.
+- N3. **Model to view.** `writeValue(value)`: `null` and `undefined` are `''`,
+  anything else is `String(value)`. In `raw` mode the text is the raw value
+  (`setRaw`); in `formatted` mode it is read as text (`setValue`, rule R3). The
+  field shows the formatted result. The control is not told, so the form stays
+  pristine; it can hold a value the field does not show (too long, holding
+  characters the mask rejects) until the first edit. A value equal to what the
+  control already holds for the field is not written again: the caret and the
+  undo history stay.
+- N4. **View to model.** Every edit the core reports (D9: one that changed the
+  raw value, undo and redo included) calls the control once, inside the Angular
+  zone, before the `input` event reaches the page's listeners, with the raw
+  value or the formatted text by `cInputMaskModel`, then fires
+  `cInputMaskValueChange`. A rejected edit calls nothing and fires
+  `cInputMaskReject`. A value the page writes while the control is being called
+  (from `valueChanges`) stays. The last value the control writes during an open
+  composition wins: the composed text is dropped and not reported.
+- N5. **Changed mask.** When a change of `cInputMask` or `cInputMaskModel`
+  changes the value the control should hold, the directive sends it, once, the
+  way an edit is sent: the control becomes dirty, and with `updateOn: 'blur'`
+  it waits for the blur. It is sent in a microtask after the change detection
+  that carried the change, and the view is marked for another check, so
+  bindings that show the control follow; a change made during a composition is
+  sent after the composition ends. After the mask is removed the control holds
+  the text of the field.
+- N6. **Touched and disabled.** `blur` marks the control touched.
+  `setDisabledState` sets the `disabled` property.
+- N7. **Reset.** `reset()` arrives as a write (N3). A native reset button
+  leaves the field and the control as Angular leaves them for a plain input.
+- N8. **`updateOn`.** With `'blur'` Angular holds the value the directive
+  sends until the blur.
+- N9. **Zones.** The mask's listeners and timers are outside the zone; the
+  control and the outputs are called inside. With zoneless change detection
+  the same code works: checked with an `OnPush` component that renders the
+  control's value.
+- N10. **Without forms.** On an input with no forms directive the mask works
+  alone. A value bound with `[value]` is picked up when the binding changes.
+- N11. **Signal Forms.** `[formField]` uses the directive as its accessor.
+  Angular puts the `maxLength` and `minLength` rules of the schema on the field
+  as native properties, where they count the displayed text: with the raw model
+  a `maxLength` rule shorter than the mask stops the typing.
+- N12. **Server.** No listeners. A written value is rendered formatted, with
+  the mask in force when the page is serialised, and the signals hold its
+  state.
+- N13. **Destroy.** Destroying the directive destroys the mask.
+- N14. Angular 22. The composition rules are driven in Chromium only.

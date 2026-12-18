@@ -919,6 +919,25 @@ describe('lifecycle', () => {
     }
   })
 
+  it('D2 update follows complete when the new mask leaves the text as it is', () => {
+    const input = document.createElement('input')
+
+    input.value = '123'
+    document.body.append(input)
+
+    const mask = createMask(input, '000')
+
+    expect(mask.complete).toBe(true)
+
+    mask.update('0000')
+
+    expect([input.value, mask.complete]).toEqual(['123', false])
+
+    mask.update('000')
+
+    expect(mask.complete).toBe(true)
+  })
+
   it('D2 update keeps the options it does not name', async () => {
     const input = document.createElement('input')
     const seen: string[] = []

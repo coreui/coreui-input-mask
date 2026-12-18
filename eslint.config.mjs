@@ -217,6 +217,15 @@ export default [
     }
   },
   {
+    files: ['packages/angular-input-mask/**/*.ts'],
+    rules: {
+      '@stylistic/lines-between-class-members': 'off',
+      'import/no-unassigned-import': ['error', { allow: ['@angular/compiler', 'zone.js'] }],
+      'import/no-unresolved': 'off',
+      'new-cap': ['error', { capIsNew: false, properties: false }]
+    }
+  },
+  {
     files: ['**/tests/**'],
     rules: {
       'no-await-in-loop': 'off',

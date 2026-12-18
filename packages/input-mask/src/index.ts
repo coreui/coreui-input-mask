@@ -1,7 +1,7 @@
 export { compileMask } from './mask.ts'
 export type { Mask, MaskOptions, TokenDefinition } from './mask.ts'
 export {
- applyEdit, createState, format, unformat
+ applyEdit, createState, createStateFromRaw, format, unformat
 } from './state.ts'
 export type {
  Edit, MaskSelection, MaskState, SelectionDirection
