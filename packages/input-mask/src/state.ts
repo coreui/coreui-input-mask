@@ -1,4 +1,4 @@
-import { type Mask, type Token, resolveMask } from './mask.ts'
+import { type Mask, accept, resolveMask } from './mask.ts'
 
 export type SelectionDirection = 'forward' | 'backward' | 'none'
 
@@ -22,16 +22,6 @@ export type Edit =
   | { type: 'deleteForward' }
   | { type: 'select'; start: number; end: number; direction?: SelectionDirection }
 
-const LONE_SURROGATE = /^[\uD800-\uDFFF]$/
-
-const accept = (token: Token, char: string): string | undefined => {
-  const result = token.transform ? token.transform(char) : char
-
-  return [...result].length === 1 && !LONE_SURROGATE.test(result) && token.test.test(result) ?
-    result :
-    undefined
-}
-
 export function readData(mask: Mask, text: string, from = 0): string[] {
   const chars: string[] = []
 
@@ -54,9 +44,10 @@ export function readData(mask: Mask, text: string, from = 0): string[] {
 
 export function readFormatted(mask: Mask, text: string, from = 0, literal = 0): string[] {
   const chars: string[] = []
+  let position = from
 
   for (const char of text) {
-    const token = mask.tokens[from + chars.length]
+    const token = mask.tokens[position]
 
     if (!token) {
       break
@@ -69,10 +60,15 @@ export function readFormatted(mask: Mask, text: string, from = 0, literal = 0): 
       continue
     }
 
-    const accepted = accept(token, char)
+    const accepted =
+      char === token.placeholder ? undefined : accept(mask.tokens[from + chars.length]!, char)
 
     if (accepted !== undefined) {
       chars.push(accepted)
+    }
+
+    if (accepted !== undefined || char === token.placeholder) {
+      position++
       literal = 0
     }
   }
@@ -103,7 +99,19 @@ const formatChars = (mask: Mask, chars: readonly string[]) => {
     formatted += mask.tokens[index]!.before.join('') + char
   }
 
-  return chars.length === mask.tokens.length ? formatted + mask.suffix : formatted
+  if (chars.length > 0) {
+    for (const token of mask.tokens.slice(chars.length)) {
+      if (token.placeholder === undefined) {
+        return formatted
+      }
+
+      formatted += token.before.join('') + token.placeholder
+    }
+
+    formatted += mask.suffix
+  }
+
+  return formatted
 }
 
 const offsetOf = (mask: Mask, chars: readonly string[], index: number) => {
@@ -133,6 +141,14 @@ export function rawIndex(mask: Mask, raw: string, offset: number): number {
   return index
 }
 
+const filledLength = (mask: Mask, chars: readonly string[], formatted: string) => {
+  const last = chars.length - 1
+
+  return last < 0 || last === mask.tokens.length - 1 ?
+    formatted.length :
+    offsetOf(mask, chars, last) + chars[last]!.length
+}
+
 const build = (
   mask: Mask,
   chars: readonly string[],
@@ -141,7 +157,8 @@ const build = (
   direction: SelectionDirection = 'none'
 ): MaskState => {
   const formatted = formatChars(mask, chars)
-  const clamp = (offset: number) => Math.max(0, Math.min(offset, formatted.length))
+  const limit = filledLength(mask, chars, formatted)
+  const clamp = (offset: number) => Math.max(0, Math.min(offset || 0, limit))
 
   return {
     raw: chars.join(''),
@@ -177,25 +194,32 @@ export function createStateFromRaw(mask: Mask, raw: string, selection?: MaskSele
     build(mask, chars, Infinity)
 }
 
-const select = (state: MaskState, start: number, end: number, direction: SelectionDirection) => {
-  const clamp = (offset: number) => Math.max(0, Math.min(offset || 0, state.formatted.length))
-  const selection = {
-    start: Math.min(clamp(start), clamp(end)),
-    end: Math.max(clamp(start), clamp(end)),
+const select = (
+  mask: Mask,
+  state: MaskState,
+  start: number,
+  end: number,
+  direction: SelectionDirection
+) => {
+  const next = build(
+    mask,
+    [...state.raw],
+    Math.min(start || 0, end || 0),
+    Math.max(start || 0, end || 0),
     direction
-  }
+  )
   const current = state.selection
 
-  return selection.start === current.start &&
-    selection.end === current.end &&
-    selection.direction === current.direction ?
+  return next.selection.start === current.start &&
+    next.selection.end === current.end &&
+    direction === current.direction ?
     state :
-    { ...state, selection }
+    next
 }
 
 export function applyEdit(mask: Mask, state: MaskState, edit: Edit): MaskState {
   if (edit.type === 'select') {
-    return select(state, edit.start, edit.end, edit.direction ?? 'none')
+    return select(mask, state, edit.start, edit.end, edit.direction ?? 'none')
   }
 
   const chars = [...state.raw]
@@ -230,7 +254,7 @@ export function applyEdit(mask: Mask, state: MaskState, edit: Edit): MaskState {
   }
 
   if (start !== end) {
-    return i === j ? select(state, start, start, 'none') : remove(i, j, start)
+    return i === j ? select(mask, state, start, start, 'none') : remove(i, j, start)
   }
 
   if (edit.type === 'deleteBackward') {

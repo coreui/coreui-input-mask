@@ -12,7 +12,7 @@ This file is the behavior contract. Every rule has a spec in
 `packages/input-mask/tests` with the rule's number in its title, and a behavior
 change starts with a change here. The first release covers fixed patterns only:
 no optional or repeating sections, numbers, dates, regular-expression or dynamic
-masks, eager literals, placeholders or overwrite mode.
+masks, eager literals or overwrite mode.
 
 ## 1. Pattern
 
@@ -283,3 +283,47 @@ unformat(text, pattern | mask) → string   // R2, raw
 for every `x`, except when the formatted value shows only characters the
 tokens accept and is no longer than the slots (`0400` or `0400-` with `12` →
 `142`): R3 reads that as data.
+
+## 8. Placeholder
+
+Optional guide that stays visible while the user types: `12/3_/____`. Off by
+default.
+
+- G1. Option `placeholder: string`. One code point stands for every empty token
+  slot (`'_'`); a longer string gives one code point per slot of the pattern,
+  fixed characters included, and only the ones at token slots are used
+  (`'dd/mm/yyyy'` for `00/00/0000`). Any other length throws `TypeError`.
+- G2. A placeholder character that any token slot of the mask accepts throws
+  `TypeError` at compile time (`'0'` in a mask with a digit slot, a letter in a
+  mask with a letter slot): the guide could not be told from data.
+- G3. The guide is shown only when `raw` is not empty: `formatted` is then the
+  filled part (S2) followed by the rest of the mask, with the placeholder
+  character in every empty token slot and every remaining fixed character.
+  Empty `raw` still gives `''`, so an untouched field stays empty for
+  `required`; the native `placeholder` attribute covers the empty field.
+- G4. The selection of the state never reaches into the guide: it is clamped to
+  the end of the filled part (the offset right after the last token character;
+  the whole text when the mask is complete). The library still does not move a
+  caret the user put into the guide. An edit with the caret inside the guide is
+  applied at the end of the filled part: a character is appended, Backspace and
+  a word or line deletion that took only guide characters remove the last
+  character, Delete removes nothing. Undo restores the clamped selection.
+- G5. `raw`, `complete` and every edit rule are unchanged. The formatted reader
+  (R2) walks the guide by position: the placeholder character of the slot it
+  stands at counts as that slot being empty, so fixed characters further on are
+  matched as fixed characters and never stored (`aa 00 kg` with `b` shows
+  `b_ __ kg` and reads back as `b`). A character typed into the guide is stored
+  in the next free slot when that slot accepts it.
+- G6. In the DOM adapter an edit is attributed against the selection the
+  element really had, which may reach into the guide, and then applied to the
+  clamped selection of the state: a rejected character over such a selection
+  changes nothing, cut and paste over it act on the filled characters only. A
+  selected range that holds only guide or fixed characters is not a deletion
+  (E5). Delete at the end of the filled part removes a guide character in the
+  browser and nothing in the state; the value is restored.
+- G7. A partly filled field holds the guide in `element.value`, also after blur,
+  on the clipboard and in a submitted form. `complete` tells whether it is
+  finished. A `maxlength` shorter than the full mask makes the browser refuse
+  characters before the mask sees them.
+- Not measured: what screen readers say for the guide characters in the value
+  (VoiceOver was not running in the session that wrote this rule).

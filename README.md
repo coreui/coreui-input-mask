@@ -56,6 +56,22 @@ unformat('+48 123 456 789', '+48 000 000 000') // '123456789'
 
 `tokens` adds or replaces characters: `{ X: /[0-9a-f]/i }`.
 
+## Placeholder
+
+Off by default. With `placeholder`, the rest of the mask stays visible while the
+user types:
+
+```js
+createMask(input, { mask: '00/00/0000', placeholder: '_' })          // 12/3_/____
+createMask(input, { mask: '00/00/0000', placeholder: 'dd/mm/yyyy' }) // 12/3m/yyyy
+```
+
+The field is still empty until the first character, so `required` keeps
+working; use the native `placeholder` attribute for the empty field. A
+placeholder character must not be one the mask accepts (`0` for digits). A
+partly filled field holds the guide in its value: check `complete` before you
+use it.
+
 ## Behavior in short
 
 - The field stays empty until the user types: fixed characters appear together

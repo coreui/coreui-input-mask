@@ -26,7 +26,13 @@ export type InputMask = {
   destroy(): void
 }
 
-type Transaction = { type: string; event?: InputEvent; composing?: boolean }
+type Transaction = {
+  type: string
+  start: number
+  end: number
+  event?: InputEvent
+  composing?: boolean
+}
 type Snapshot = { raw: string; selection: MaskSelection }
 
 const TYPES = new Set(['text', 'tel', 'search', 'url', 'password'])
@@ -178,12 +184,16 @@ export function createMask(
   const begin = (type: string, event?: InputEvent) => {
     open = undefined
 
-    if (adopt()) {
-      open = { type: '', event }
-    } else {
+    const adopted = adopt()
+    const start = element.selectionStart ?? state.formatted.length
+
+    if (!adopted) {
       readSelection()
-      open = { type, event }
     }
+
+    open = {
+ type: adopted ? '' : type, start, end: element.selectionEnd ?? start, event
+}
   }
 
   const silent = (next: MaskState) => {
@@ -192,9 +202,8 @@ export function createMask(
     write(next, false)
   }
 
-  const resolve = (base: MaskState, type = ''): MaskState => {
+  const resolve = (base: MaskState, { type, start, end }: Transaction): MaskState => {
     const { value } = element
-    const { start, end } = base.selection
     const caret = element.selectionEnd ?? value.length
     const select = (from: number, to: number) =>
       applyEdit(mask, base, { type: 'select', start: from, end: to })
@@ -203,13 +212,17 @@ export function createMask(
       const range = start === end ? removedRange(base.formatted, value, caret) : { start, end }
 
       if (range && spliced(base.formatted, value, range.start, range.end) === '') {
-        const holdsToken =
-          rawIndex(mask, base.raw, range.start) !== rawIndex(mask, base.raw, range.end)
-        const next = applyEdit(mask, holdsToken ? select(range.start, range.end) : base, {
-          type: type.includes('Forward') ? 'deleteForward' : 'deleteBackward'
-        })
+        if (rawIndex(mask, base.raw, range.start) === rawIndex(mask, base.raw, range.end)) {
+          return start === end ?
+            applyEdit(mask, base, {
+                type: type.includes('Forward') ? 'deleteForward' : 'deleteBackward'
+              }) :
+            select(start, start)
+        }
 
-        return holdsToken && next.raw === base.raw ? base : next
+        const next = applyEdit(mask, select(range.start, range.end), { type: 'deleteBackward' })
+
+        return next.raw === base.raw ? base : next
       }
     } else if (type.startsWith('insert') && type !== 'insertReplacementText') {
       const text = spliced(base.formatted, value, start, end)
@@ -222,9 +235,9 @@ export function createMask(
     return createStateFromFormatted(mask, value, caret)
   }
 
-  const reconcile = (type?: string) => {
+  const reconcile = (record?: Transaction) => {
     const before = state
-    const next = resolve(before, type)
+    const next = resolve(before, record ?? { type: '', start: 0, end: 0 })
 
     open = undefined
 
@@ -282,7 +295,7 @@ export function createMask(
 
   const onInput = (event: Event) => {
     if (!dispatching && !open?.composing && !(event as InputEvent).isComposing) {
-      reconcile(transaction()?.type)
+      reconcile(transaction())
     }
   }
 
@@ -292,7 +305,7 @@ export function createMask(
   }
 
   const onCompositionEnd = () => {
-    reconcile(open?.type)
+    reconcile(open)
   }
 
   const onKeyDown = (event: KeyboardEvent) => {
