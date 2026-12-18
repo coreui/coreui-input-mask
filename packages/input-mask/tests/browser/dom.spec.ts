@@ -153,6 +153,11 @@ describe('typing', () => {
     await userEvent.keyboard('9')
 
     expect(rejected).toEqual(['x|1', '9|123'])
+
+    input.setSelectionRange(0, 1)
+    await userEvent.keyboard('1')
+
+    expect(rejected).toEqual(['x|1', '9|123'])
   })
 
   it('E2 keeps a selected range when the typed character is rejected', async () => {
@@ -249,6 +254,16 @@ describe('deleting', () => {
     expect(caret(input)).toEqual([11, 11])
   })
 
+  it('D5 deleting a word in the middle removes its characters and leaves the caret where the word began', async () => {
+    const { input } = setup()
+
+    await fill(input, '123456789', 8)
+    await userEvent.keyboard(isMac ? '{Alt>}{Backspace}{/Alt}' : '{Control>}{Backspace}{/Control}')
+
+    expect(input.value).toBe('+48 456 789')
+    expect(caret(input)).toEqual([4, 4])
+  })
+
   it('E4 emptying the field leaves an empty value', async () => {
     const { input } = setup()
 
@@ -323,10 +338,22 @@ describe('history', () => {
     expect(events).toEqual(['input:historyUndo'])
 
     await undo()
+
+    expect(caret(input)).toEqual([6, 6])
+
     await redo()
 
     expect(input.value).toBe('+48 123')
+    expect(caret(input)).toEqual([7, 7])
     expect(changes.map(state => state.raw)).toEqual(['123', '12', '123'])
+  })
+
+  it('D11 reads the selection of a focused field into the state', async () => {
+    const { input, mask } = setup()
+
+    await fill(input, '123456', 5, 9)
+
+    expect(mask.state.selection).toMatchObject({ start: 5, end: 9 })
   })
 
   it('H2 undo restores the selection the edit replaced', async () => {
@@ -359,7 +386,38 @@ describe('history', () => {
     expect(event.defaultPrevented).toBe(true)
     expect(input.value).toBe('+48 1')
 
-    await userEvent.keyboard('{Control>}y{/Control}')
+    const key = new KeyboardEvent('keydown', {
+      key: 'y',
+      code: 'KeyY',
+      ctrlKey: true,
+      cancelable: true
+    })
+
+    input.dispatchEvent(key)
+
+    expect(key.defaultPrevented).toBe(!isMac)
+    expect(input.value).toBe(isMac ? '+48 1' : '+48 12')
+  })
+
+  it('D10 matches the undo key by its position when the layout has no Latin letter on it', async () => {
+    const { input } = setup()
+
+    await fill(input, '12')
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', {
+ key: 'я', code: 'KeyZ', ctrlKey: true, cancelable: true
+})
+    )
+
+    expect(input.value).toBe('+48 1')
+  })
+
+  it('D10 leaves a shortcut another listener has already handled', async () => {
+    const { input, form } = setup()
+
+    await fill(input, '12')
+    form.addEventListener('keydown', event => event.preventDefault(), { capture: true })
+    await undo()
 
     expect(input.value).toBe('+48 12')
   })
@@ -388,22 +446,28 @@ describe('history', () => {
   })
 
   it('D10 leaves a read-only or disabled field alone on undo', async () => {
-    const { input } = setup()
+    for (const property of ['readOnly', 'disabled'] as const) {
+      const { input } = setup()
 
-    await fill(input, '12')
-    input.readOnly = true
-    await undo()
+      await fill(input, '12')
+      input[property] = true
 
-    const event = new InputEvent('beforeinput', {
-      inputType: 'historyUndo',
-      cancelable: true,
-      bubbles: true
-    })
+      if (property === 'readOnly') {
+        await undo()
+      }
 
-    input.dispatchEvent(event)
+      const event = new InputEvent('beforeinput', {
+        inputType: 'historyUndo',
+        cancelable: true,
+        bubbles: true
+      })
 
-    expect(input.value).toBe('+48 12')
-    expect(event.defaultPrevented).toBe(false)
+      input.dispatchEvent(event)
+
+      expect(input.value).toBe('+48 12')
+      expect(event.defaultPrevented).toBe(false)
+      document.body.replaceChildren()
+    }
   })
 
   it('H2 a new edit clears redo', async () => {
@@ -591,6 +655,70 @@ describe('writes from outside', () => {
     expect(caret(input)).toEqual([9, 9])
   })
 
+  it('D3 closes an edit the browser did not carry out, so a later write from outside is seen', async () => {
+    const { input, mask } = setup()
+
+    await fill(input, '123')
+    await userEvent.keyboard('{Enter}')
+    await new Promise(resolve => {
+      setTimeout(resolve, 10)
+    })
+    input.value = '555'
+
+    expect(mask.raw).toBe('555')
+  })
+
+  it('D11 maps the caret of a value written from outside with one reader', async () => {
+    const { input } = setup()
+
+    input.value = '4812345678'
+    input.focus()
+    input.setSelectionRange(3, 3)
+    await userEvent.keyboard('{Backspace}')
+
+    expect(input.value).toBe('+48 234 567 8')
+  })
+
+  it('D14 reads an unformatted default value as text, at start and after a reset', async () => {
+    const { input, form, mask } = setup(PHONE, { value: '481234567' })
+
+    expect(input.value).toBe('+48 481 234 567')
+
+    mask.setValue('481234567')
+
+    expect(mask.raw).toBe('481234567')
+
+    mask.setRaw('1')
+    form.reset()
+    await vi.waitFor(() => expect(input.value).toBe('+48 481 234 567'))
+  })
+
+  it('D12 formats the default value after a reset of a form in a shadow tree and ignores another form', async () => {
+    const host = document.createElement('div')
+    const shadow = host.attachShadow({ mode: 'open' })
+    const form = document.createElement('form')
+    const input = document.createElement('input')
+    const { form: other } = setup()
+
+    input.setAttribute('value', '12')
+    form.append(input)
+    shadow.append(form)
+    document.body.append(host)
+
+    const mask = createMask(input, '0-00')
+
+    mask.setRaw('9')
+    other.reset()
+    await new Promise(resolve => {
+      setTimeout(resolve, 20)
+    })
+
+    expect(input.value).toBe('9')
+
+    form.reset()
+    await vi.waitFor(() => expect(input.value).toBe('1-2'))
+  })
+
   it('D11 keeps a value written from outside when the character typed after it is rejected', async () => {
     const { input, mask } = setup()
 
@@ -752,6 +880,70 @@ describe('lifecycle', () => {
 
     expect(() => createMask(input, PHONE)).toThrow(TypeError)
     expect(() => createMask(document.createElement('textarea') as never, PHONE)).toThrow(TypeError)
+  })
+
+  it('D1 accepts text, tel, search, url and password inputs', () => {
+    for (const type of ['text', 'tel', 'search', 'url', 'password']) {
+      const input = document.createElement('input')
+
+      input.type = type
+      input.value = '12'
+      createMask(input, '0-0')
+
+      expect(input.value).toBe('1-2')
+    }
+  })
+
+  it('D2 update keeps the options it does not name', async () => {
+    const input = document.createElement('input')
+    const seen: string[] = []
+
+    document.body.append(input)
+
+    const mask = createMask(input, {
+      mask: 'A0',
+      tokens: { A: /[a-c]/ },
+      onValueChange: state => seen.push(state.raw),
+      onReject: text => seen.push(`rejected ${text}`)
+    })
+
+    mask.update('A-0')
+    await fill(input, 'bx1')
+
+    expect(input.value).toBe('b-1')
+    expect(seen).toEqual(['b', 'rejected x', 'b1'])
+
+    mask.update({ onReject: undefined } as never)
+    await userEvent.keyboard('9')
+
+    expect(seen).toEqual(['b', 'rejected x', 'b1'])
+  })
+
+  it('D9 setValue and setRaw with the value the field already has keep the caret and the history', async () => {
+    const { input, mask } = setup()
+
+    await fill(input, '123456', 5)
+    mask.setValue(mask.formatted)
+    mask.setRaw(mask.raw)
+    mask.update(PHONE)
+
+    expect(caret(input)).toEqual([5, 5])
+
+    await userEvent.keyboard('{ControlOrMeta>}z{/ControlOrMeta}')
+
+    expect(input.value).toBe('+48 123 45')
+  })
+
+  it('D9 setValue and setRaw read null as an empty value', () => {
+    const { input, mask } = setup(PHONE, { value: '123' })
+
+    mask.setValue(null as never)
+
+    expect(input.value).toBe('')
+
+    mask.setRaw(123 as never)
+
+    expect(input.value).toBe('+48 123')
   })
 
   it('D2 returns the same instance for the same element and reports each edit once', async () => {

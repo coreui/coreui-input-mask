@@ -27,12 +27,12 @@ const mask = createMask(input, {
   mask: 'AA 0000',
   tokens: { A: { test: /[A-Z]/, transform: char => char.toUpperCase() } },
   onValueChange: state => console.log(state.raw, state.complete),
-  onReject: text => announce(`${text} is not allowed here`)
+  onReject: () => announce('That character is not allowed here')
 })
 
 mask.setValue('+48 123 456 789') // formatted or unformatted text
 mask.setRaw('123456789')         // data only
-mask.update('000-000-000')       // new pattern, same characters
+mask.update('000-000-000')       // new pattern, same characters, same options
 mask.destroy()
 ```
 
@@ -93,9 +93,12 @@ selection. Leave it off where that matters.
 - Undo and redo are the library's own (100 steps), because a script that writes
   to `value` breaks the browser's history.
 - A rejected character is silent for some screen readers; `onReject` tells the
-  page so it can say why.
-- `input` and `change` events stay native; `onValueChange` reports each accepted
-  edit once and is not called for `setValue`, `setRaw` or `update`.
+  page so it can say so. It receives the rejected text: do not read that text
+  out for a password field.
+- Typing sends the browser's own `input` and `change` events. Undo and redo
+  send an `input` event from the library, and so does `change` on blur when
+  the browser would not send one. `onValueChange` reports each accepted edit
+  once and is not called for `setValue`, `setRaw` or `update`.
 
 The full contract, rule by rule, is in [ARCHITECTURE.md](ARCHITECTURE.md).
 

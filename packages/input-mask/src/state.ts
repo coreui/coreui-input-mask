@@ -168,7 +168,7 @@ const build = (
   }
 }
 
-const createFrom = (read: typeof readText, mask: Mask, text: string, caret?: number): MaskState => {
+const createFrom = (read: typeof readData, mask: Mask, text: string, caret?: number): MaskState => {
   const chars = read(mask, text)
 
   if (caret === undefined) {
@@ -185,15 +185,18 @@ const createFrom = (read: typeof readText, mask: Mask, text: string, caret?: num
 }
 
 export function createState(mask: Mask, text = '', caret?: number): MaskState {
-  return createFrom(readText, mask, text, caret)
+  const value = `${text ?? ''}`
+  const isData = readData(mask, value).length === [...value].length
+
+  return createFrom(isData ? readData : readFormatted, mask, value, caret)
 }
 
 export function createStateFromFormatted(mask: Mask, text: string, caret?: number): MaskState {
-  return createFrom(readFormatted, mask, text, caret)
+  return createFrom(readFormatted, mask, `${text ?? ''}`, caret)
 }
 
 export function createStateFromRaw(mask: Mask, raw: string, selection?: MaskSelection): MaskState {
-  const chars = readData(mask, raw)
+  const chars = readData(mask, `${raw ?? ''}`)
 
   return selection ?
     build(mask, chars, selection.start, selection.end, selection.direction) :
@@ -277,5 +280,5 @@ export function format(text: string, mask: Mask | string): string {
 export function unformat(text: string, mask: Mask | string): string {
   const compiled = resolveMask(mask)
 
-  return readFormatted(compiled, text).join('')
+  return readFormatted(compiled, `${text ?? ''}`).join('')
 }

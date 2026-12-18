@@ -27,6 +27,14 @@ describe('pattern', () => {
     expect(format('ab12', mask)).toBe('AB-12')
   })
 
+  it('P1 replaces a built-in token', () => {
+    expect(format('819', compileMask('00', { tokens: { 0: /[0-7]/ } }))).toBe('1')
+  })
+
+  it('G1 reads an empty placeholder as no guide', () => {
+    expect(format('1', compileMask('00/00', { maskPlaceholder: '' }))).toBe('1')
+  })
+
   it('P1 strips the g and y flags so a token keeps no lastIndex', () => {
     const mask = compileMask('XXX', { tokens: { X: /\d/gy } })
 

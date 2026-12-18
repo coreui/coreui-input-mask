@@ -196,12 +196,20 @@ describe('placeholder', () => {
     const { input, mask } = setup()
 
     mask.setRaw('12')
-    mask.update('00/00/0000')
+    mask.update({ maskPlaceholder: undefined } as never)
+
+    expect(input.value).toBe('12')
+
+    mask.update('00-00')
 
     expect(input.value).toBe('12')
 
     mask.update({ mask: '00/00/0000', maskPlaceholder: 'dd/mm/yyyy' })
 
     expect(input.value).toBe('12/mm/yyyy')
+
+    mask.update('00.00.0000')
+
+    expect(input.value).toBe('12.mm.yyyy')
   })
 })

@@ -181,19 +181,23 @@ pressing either key removes nothing (E5).
 - D2. `createMask` on an element that already has an instance updates that
   instance and returns it; listeners are attached once. `destroy()` removes
   every listener and leaves the value as it is; a second `destroy()` does
-  nothing, also when a newer instance holds the element.
+  nothing, also when a newer instance holds the element. `update()` and a
+  second `createMask` merge the new options into the ones in force: a string
+  changes only the pattern, an option passed as `undefined` is removed.
 - D3. **The browser edits first; the mask reconciles in `input`.** Nothing is
   cancelled in `beforeinput` except history. One path serves cancelable and
-  non-cancelable events, Android keyboards and autofill. An edit is a
+  non-cancelable events and autofill. Android keyboards, which compose ordinary
+  typing, are not measured. An edit is a
   transaction: `beforeinput` (or `compositionstart`) records the input type and
   the selection before the edit, and `input` (or `compositionend`) resolves it
   against the state from before the edit. While a transaction is open the
   element's value is not compared with the state (D11). A `beforeinput` that
   another listener cancelled opens nothing. The listeners are added in the
   capture phase, so a listener on the element itself, also one added before the
-  mask, already reads the formatted value. Known gap: a `beforeinput` that is
-  neither cancelled nor followed by `input` (the browser refused the edit, for
-  example at `maxlength`) stays open until the next `beforeinput`.
+  mask, already reads the formatted value. A `beforeinput` that
+  is not followed by `input` in the same task (Enter, Backspace at the start,
+  Delete at the end, `maxlength`) is closed by a timer: there is no event for
+  an edit the browser did not carry out.
 - D4. Resolving an insertion: when the element's value equals the previous
   `formatted` with the recorded selection replaced by some text, that text is
   applied as `insert` (`paste` for `insertFromPaste`, `insertFromDrop`,
@@ -215,8 +219,9 @@ pressing either key removes nothing (E5).
   `compositionend`; `compositionend` resolves one insertion (D4) against the
   selection recorded at `compositionstart`, so one committed character is read
   as data (R1). `input` events that carry `isComposing` are ignored.
-  Not measured: the order of the last `input` and `compositionend` in Safari and
-  on Android keyboards; no IME run exists in the suite.
+  Driven in the suite only in Chromium, through the DevTools protocol. Not
+  measured: the order of the last `input` and `compositionend` in Safari and
+  on Android keyboards.
 - D7. A correction of a user edit is written through the `value` setter of the
   element's prototype, not the element's own property, so React's tracker on the
   element still holds the value from before the edit and React fires
@@ -229,7 +234,10 @@ pressing either key removes nothing (E5).
   focus on `setSelectionRange`).
 - D9. `onValueChange(state)` is called once per user edit, undo or redo that
   changes `raw`, after the element holds the new value. It is not called for
-  `setValue`, `setRaw`, `update`, initialization or a form reset.
+  `setValue`, `setRaw`, `update`, initialization or a form reset. A silent
+  write that changes neither `raw` nor the element's value keeps the caret and
+  the history. `setValue` and `setRaw` read `null` and `undefined` as `''` and
+  anything else through `String()`.
 - D9a. `onReject(text, state)` is called once when an insertion the adapter
   could attribute (D4) is rejected as a whole (E2), with the text the browser
   inserted, after the previous value is restored. It is not called for a paste
@@ -242,7 +250,10 @@ pressing either key removes nothing (E5).
   `keydown`, because the browser sends no `historyUndo` when its own stack is
   empty. The adapter dispatches an `input` event (`inputType: 'historyUndo'` /
   `'historyRedo'`) after applying it; with nothing to undo it does nothing.
-  A read-only or disabled field is left alone.
+  A read-only or disabled field is left alone, and so is a shortcut another
+  listener has cancelled. The key is matched by its letter, or by its position
+  (`KeyZ`, `KeyY`) when the layout has no Latin letter there. Ctrl+Y is not
+  taken on Apple platforms, where it yanks.
 - D11. A value written from outside (the element's value differs from
   `state.formatted` with no transaction open) is read with the text reader and
   clears the history. A getter reads it and leaves the element as it is until
@@ -254,12 +265,12 @@ pressing either key removes nothing (E5).
   value changes there (measured with Playwright WebKit in CI).
   Getters also read the element's selection into `state.selection` while the
   field has focus.
-- D12. Form reset: a `reset` listener on the element's document and on its root
-  node at the time of attaching (a field moved into a shadow tree afterwards is
-  not covered); after the
-  browser restores the default value (`setTimeout`: there is no after-reset
-  event) and unless the event was cancelled,
-  the value is read with the text reader and written back formatted.
+- D12. Form reset: a `reset` listener on the element's form, taken when the mask
+  is attached and again on every focus, so a field that entered or changed its
+  form is followed. After the browser restores the default value (`setTimeout`:
+  there is no after-reset event) and unless the event was cancelled, the value
+  is read with the text reader and written back formatted. Not covered: a field
+  put into a form after attaching and reset before it was ever focused.
 - D13. `change`. Measured 2026-12-18 in Chromium and Firefox (Playwright 1.66):
   the browser still fires `change` on blur after the mask rewrote the value in
   `input`, but not when the only change since focus was an undo or redo, which
@@ -307,7 +318,8 @@ default.
 - G1. Option `maskPlaceholder: string`. One code point stands for every empty token
   slot (`'_'`); a longer string gives one code point per slot of the pattern,
   fixed characters included, and only the ones at token slots are used
-  (`'dd/mm/yyyy'` for `00/00/0000`). Any other length throws `TypeError`.
+  (`'dd/mm/yyyy'` for `00/00/0000`). An empty string means no guide; any other
+  length throws `TypeError`.
 - G2. A placeholder character that any token slot of the mask accepts throws
   `TypeError` at compile time (`'0'` in a mask with a digit slot, a letter in a
   mask with a letter slot): the guide could not be told from data.

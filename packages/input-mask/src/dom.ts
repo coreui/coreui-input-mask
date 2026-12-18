@@ -45,6 +45,7 @@ const PASTE = new Set([
   'insertFromYank'
 ])
 const HISTORY_LIMIT = 100
+const APPLE = /mac|iphone|ipad/i
 
 const instances = new WeakMap<HTMLInputElement, InputMask>()
 
@@ -112,13 +113,19 @@ export function createMask(
   let dirty = false
   let committed = ''
   let destroyed = false
+  let config: InputMaskOptions | undefined
+  let form: HTMLFormElement | null = null
 
   const configure = (next: string | InputMaskOptions) => {
-    const config = typeof next === 'string' ? { mask: next } : next
+    const merged: InputMaskOptions = {
+      ...config,
+      ...(typeof next === 'string' ? { mask: next } : next)
+    }
 
-    mask = compileMask(config.mask, config)
-    onValueChange = config.onValueChange
-    onReject = config.onReject
+    config = merged
+    mask = compileMask(merged.mask, merged)
+    onValueChange = merged.onValueChange
+    onReject = merged.onReject
   }
 
   const focused = () => (element.getRootNode() as Document | ShadowRoot).activeElement === element
@@ -205,19 +212,25 @@ export function createMask(
       })
     }
 
-    open = {
-      type,
-      start,
-      end,
-      foreign,
-      event
-    }
+    const record: Transaction = {
+ type, start, end, foreign, event
+}
+
+    open = record
+    setTimeout(() => {
+      if (open === record && !record.composing) {
+        open = undefined
+      }
+    })
   }
 
   const silent = (next: MaskState) => {
     open = undefined
-    clearHistory()
-    write(next, false)
+
+    if (next.raw !== state.raw || next.formatted !== element.value) {
+      clearHistory()
+      write(next, false)
+    }
   }
 
   const resolve = (base: MaskState, { type, start, end, foreign }: Transaction): MaskState => {
@@ -350,14 +363,18 @@ export function createMask(
       open?.composing ||
       event.isComposing ||
       event.altKey ||
+      event.defaultPrevented ||
       element.readOnly ||
       !(event.ctrlKey || event.metaKey)
     ) {
       return
     }
 
-    const key = event.key.toLowerCase()
-    const isRedo = key === 'y' ? event.ctrlKey && !event.metaKey : key === 'z' && event.shiftKey
+    const key = (/^[a-z]$/i.test(event.key) ? event.key : event.code.slice(3)).toLowerCase()
+    const isRedo =
+      key === 'y' ?
+        event.ctrlKey && !event.metaKey && !APPLE.test(navigator.platform) :
+        key === 'z' && event.shiftKey
 
     if (!isRedo && (key !== 'z' || event.shiftKey)) {
       return
@@ -372,7 +389,24 @@ export function createMask(
     }
   }
 
+  const onReset = (event: Event) => {
+    setTimeout(() => {
+      if (!destroyed && !event.defaultPrevented) {
+        silent(createState(mask, element.value))
+      }
+    })
+  }
+
+  const watchForm = () => {
+    if (form !== element.form) {
+      form?.removeEventListener('reset', onReset)
+      form = element.form
+      form?.addEventListener('reset', onReset)
+    }
+  }
+
   const onFocus = () => {
+    watchForm()
     committed = element.value
     dirty = false
   }
@@ -392,18 +426,6 @@ export function createMask(
     }
   }
 
-  const onReset = (event: Event) => {
-    if (event.target !== element.form) {
-      return
-    }
-
-    setTimeout(() => {
-      if (!destroyed && !event.defaultPrevented) {
-        silent(createState(mask, element.value))
-      }
-    })
-  }
-
   const listeners: Array<[EventTarget, string, EventListener]> = [
     [element, 'beforeinput', onBeforeInput as EventListener],
     [element, 'input', onInput],
@@ -412,10 +434,7 @@ export function createMask(
     [element, 'keydown', onKeyDown as EventListener],
     [element, 'focus', onFocus],
     [element, 'change', onChangeEvent],
-    [element, 'blur', onBlur],
-    ...[...new Set([element.ownerDocument, element.getRootNode()])].map(
-      (root): [EventTarget, string, EventListener] => [root, 'reset', onReset]
-    )
+    [element, 'blur', onBlur]
   ]
 
   const instance: InputMask = {
@@ -457,6 +476,7 @@ export function createMask(
 
       destroyed = true
       instances.delete(element)
+      form?.removeEventListener('reset', onReset)
 
       for (const [target, type, listener] of listeners) {
         target.removeEventListener(type, listener, true)
@@ -468,6 +488,7 @@ export function createMask(
   state = createState(mask!, element.value)
   write(state, false)
   committed = element.value
+  watchForm()
 
   for (const [target, type, listener] of listeners) {
     target.addEventListener(type, listener, { capture: true })
