@@ -523,9 +523,9 @@ export function createMask(
     },
     sync() {
       settled(true, () => {
-        open = undefined
-
-        if (adopt()) {
+        if (element.value !== state.formatted) {
+          open = undefined
+          adopt()
           write(state, false)
         }
       })

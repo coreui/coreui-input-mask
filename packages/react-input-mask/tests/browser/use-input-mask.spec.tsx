@@ -195,6 +195,37 @@ describe('useInputMask', () => {
     expect(input.value).toBe('PL12')
   })
 
+  it('A13 reports the raw value after a new mask, a default value and a value written by the parent', async () => {
+    const seen: string[] = []
+    const Controlled = ({ mask, start }: { mask: string; start: string }) => {
+      const [text, setText] = useState(start)
+      const { ref } = useInputMask({ mask, onValueChange: state => seen.push(state.raw) })
+
+      return (
+        <>
+          <input ref={ref} value={text} onChange={event => setText(event.currentTarget.value)} />
+          <button type="button" onClick={() => setText('600700800')}>
+            saved
+          </button>
+        </>
+      )
+    }
+
+    const input = render(<Controlled mask={PHONE} start="123456789" />)
+
+    await expect.poll(() => input.value).toBe('+48 123 456 789')
+    await expect.poll(() => seen).toEqual(['123456789'])
+
+    render(<Controlled mask="00-000" start="" />)
+    await expect.poll(() => input.value).toBe('12-345')
+    await expect.poll(() => seen).toEqual(['123456789', '12345'])
+
+    render(<Controlled mask={PHONE} start="" />)
+    document.querySelector('button')!.click()
+    await expect.poll(() => input.value).toBe('+48 600 700 800')
+    await expect.poll(() => seen.at(-1)).toBe('600700800')
+  })
+
   it('A3 causes no render of its own while the user types', async () => {
     let renders = 0
     const Counted = () => {

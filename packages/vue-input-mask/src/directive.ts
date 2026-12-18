@@ -7,6 +7,7 @@ type Bound = { value: Value; binding: ReturnType<typeof createBinding> }
 const bound = new WeakMap<Element, Bound>()
 
 export const vInputMask: ObjectDirective<HTMLElement, Value> = {
+  deep: true,
   mounted(element, { value }) {
     const entry: Bound = {
       value,

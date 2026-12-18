@@ -4,6 +4,7 @@ import {
   type Component,
   createApp,
   defineComponent,
+  effectScope,
   h,
   nextTick,
   reactive,
@@ -13,7 +14,7 @@ import {
   withDirectives
 } from 'vue'
 import {
- afterEach, describe, expect, it
+ afterEach, describe, expect, it, vi
 } from 'vitest'
 import { cdp, server, userEvent } from 'vitest/browser'
 import { type VueInputMaskOptions, useInputMask, vInputMask } from '../../src/index.ts'
@@ -145,7 +146,7 @@ describe('useInputMask', () => {
 
     expect(input.value).toBe('a1')
 
-    options.value = { mask: 'XX/XX', tokens: octal }
+    options.value = { mask: 'XX-XX', tokens: octal }
     await nextTick()
 
     expect(input.value).toBe('1')
@@ -460,12 +461,19 @@ describe('useInputMask', () => {
       )
       const input = host.querySelector('input')!
 
+      const composing: boolean[] = []
+
+      input.addEventListener('input', event => composing.push((event as InputEvent).isComposing))
       await type(input, '12')
       await session.send('Input.imeSetComposition', {
         text: '3',
         selectionStart: 1,
         selectionEnd: 1
       })
+
+      expect([input.value, text.value]).toEqual(['123', '12'])
+      expect(composing).toContain(true)
+
       await session.send('Input.insertText', { text: '3' })
       await tick()
 
@@ -575,5 +583,243 @@ describe('v-input-mask', () => {
     await type(input, 'y')
 
     expect(input.value).toBe('1y')
+  })
+})
+
+describe('after review', () => {
+  it('V1 takes getters for the target and the options, also a target that is not reactive', async () => {
+    let plain: HTMLInputElement | null = null
+    const mask = ref('00-00')
+    const host = await mount(
+      defineComponent(() => {
+        useInputMask(
+          () => plain,
+          () => ({ mask: mask.value })
+        )
+
+        return () =>
+          h('input', {
+            ref(node) {
+              plain = node as HTMLInputElement | null
+            },
+            value: '1234'
+          })
+      })
+    )
+    const input = host.querySelector('input')!
+
+    expect(input.value).toBe('12-34')
+
+    mask.value = '00/00'
+    await nextTick()
+
+    expect(input.value).toBe('12/34')
+  })
+
+  it('V1 attaches once the mask becomes valid and stays off after its scope is stopped', async () => {
+    const mask = ref('')
+    const other = ref(0)
+    let scope: ReturnType<typeof effectScope> | undefined
+    const host = document.createElement('div')
+
+    document.body.append(host)
+    app = createApp(
+      defineComponent(() => {
+        const field = ref<HTMLInputElement | null>(null)
+
+        scope = effectScope()
+        scope.run(() => useInputMask(field, () => ({ mask: mask.value })))
+
+        return () => [h('input', { ref: field, value: '1234' }), h('output', String(other.value))]
+      })
+    )
+    app.config.errorHandler = () => {}
+    app.config.warnHandler = () => {}
+    app.mount(host)
+    await nextTick()
+
+    const input = host.querySelector('input')!
+
+    expect(input.value).toBe('1234')
+
+    mask.value = '00-00'
+    await nextTick()
+
+    expect(input.value).toBe('12-34')
+
+    scope!.stop()
+    other.value++
+    await nextTick()
+    await type(input, 'x')
+
+    expect(input.value).toBe('1234x')
+  })
+
+  it('V4 passes over a root input of a type that cannot be masked', async () => {
+    const Pair = defineComponent(() => () => [
+      h('input', { type: 'hidden', value: '9' }),
+      h('input', { value: '1234' })
+    ])
+    const host = await mount(
+      defineComponent(() => {
+        const component = ref(null)
+
+        useInputMask(component, { mask: '00-00' })
+
+        return () => h(Pair, { ref: component })
+      })
+    )
+
+    expect([...host.querySelectorAll('input')].map(input => input.value)).toEqual(['9', '12-34'])
+  })
+
+  it('V5 keeps the model and the raw value in step after a new mask and a value written by the model', async () => {
+    const mask = ref(PHONE)
+    const text = ref('')
+    const raw = ref('')
+    const host = await mount(
+      defineComponent(() => {
+        const field = ref<HTMLInputElement | null>(null)
+
+        useInputMask(field, () => ({
+          mask: mask.value,
+          onValueChange: state => (raw.value = state.raw)
+        }))
+
+        return () =>
+          withDirectives(
+            h('input', {
+              ref: field,
+              'onUpdate:modelValue': (value: string) => (text.value = value)
+            }),
+            [[vModelText, text.value]]
+          )
+      })
+    )
+    const input = host.querySelector('input')!
+
+    await type(input, '123456789')
+    await tick()
+    mask.value = '00-000'
+    await nextTick()
+    await tick()
+
+    expect([input.value, text.value, raw.value]).toEqual(['12-345', '12-345', '12345'])
+
+    text.value = '99111'
+    await nextTick()
+    await tick()
+
+    expect([input.value, text.value, raw.value]).toEqual(['99-111', '99-111', '99111'])
+  })
+
+  it('V6 does not call a callback after the mask is gone', async () => {
+    const seen: string[] = []
+    const host = await mount(
+      defineComponent(() => {
+        const field = ref<HTMLInputElement | null>(null)
+
+        useInputMask(field, { mask: '00', onValueChange: state => seen.push(state.raw) })
+
+        return () => h('input', { ref: field })
+      })
+    )
+
+    const input = host.querySelector('input')!
+
+    input.value = '1'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    app!.unmount()
+    app = undefined
+    await tick()
+
+    expect(input.value).toBe('1')
+    expect(seen).toEqual([])
+  })
+
+  it('V1 rejects a character when the component renders between beforeinput and input', async () => {
+    const count = ref(0)
+    const host = await mount(
+      defineComponent(() => {
+        const field = ref<HTMLInputElement | null>(null)
+
+        useInputMask(field, { mask: '00-00' })
+
+        return () => [
+          h('input', { ref: field, value: '1234', onBeforeinput: () => count.value++ }),
+          h('output', String(count.value))
+        ]
+      })
+    )
+    const input = host.querySelector('input')!
+
+    input.focus()
+    input.setSelectionRange(0, 0)
+    await userEvent.keyboard('5')
+
+    expect(input.value).toBe('12-34')
+  })
+
+  it('V3 follows options changed in place, a value the model writes later and a replaced input', async () => {
+    const options = reactive<VueInputMaskOptions>({ mask: '00-00' })
+    const text = ref('1234')
+    const second = ref(false)
+    const host = await mount(
+      defineComponent(() => () => [
+        withDirectives(
+          h('input', {
+            class: 'a',
+            'onUpdate:modelValue': (value: string) => (text.value = value)
+          }),
+          [
+            [vModelText, text.value],
+            [vInputMask, options]
+          ]
+        ),
+        withDirectives(h('label', [h('input', { key: second.value ? 'two' : 'one' })]), [
+          [vInputMask, '00']
+        ])
+      ])
+    )
+    const a = host.querySelector<HTMLInputElement>('.a')!
+
+    await nextTick()
+    options.mask = '00/00'
+    await nextTick()
+    await nextTick()
+
+    expect([a.value, text.value]).toEqual(['12/34', '12/34'])
+
+    text.value = '5566'
+    await nextTick()
+    await nextTick()
+
+    expect([a.value, text.value]).toEqual(['55/66', '55/66'])
+
+    second.value = true
+    await nextTick()
+    await type(host.querySelector<HTMLInputElement>('label input')!, '1x')
+
+    expect(host.querySelector<HTMLInputElement>('label input')!.value).toBe('1')
+  })
+
+  it('V3 applies to the root element of a component and is not run for a component with several roots', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const host = await mount(
+      defineComponent(() => () => [
+        withDirectives(h(CFormInput, { floatingLabel: 'Code', modelValue: '1234' }), [
+          [vInputMask, '00-00']
+        ]),
+        withDirectives(h(CFormInput, { label: 'Code', modelValue: '1234' }), [
+          [vInputMask, '00-00']
+        ])
+      ])
+    )
+
+    await nextTick()
+
+    expect([...host.querySelectorAll('input')].map(input => input.value)).toEqual(['12-34', '1234'])
+    expect(warn).toHaveBeenCalled()
+    warn.mockRestore()
   })
 })

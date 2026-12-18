@@ -1,6 +1,7 @@
 import {
   type MaybeRefOrGetter,
   getCurrentInstance,
+  onMounted,
   onScopeDispose,
   onUpdated,
   toValue,
@@ -13,7 +14,13 @@ export function useInputMask(
   options: MaybeRefOrGetter<VueInputMaskOptions>
 ): void {
   const binding = createBinding(() => toValue(options))
-  const refresh = () => binding.refresh(toValue(target))
+  let disposed = false
+
+  const refresh = () => {
+    if (!disposed) {
+      binding.refresh(toValue(target))
+    }
+  }
 
   watch(
     () => {
@@ -26,8 +33,12 @@ export function useInputMask(
   )
 
   if (getCurrentInstance()) {
+    onMounted(refresh)
     onUpdated(refresh)
   }
 
-  onScopeDispose(() => binding.detach())
+  onScopeDispose(() => {
+    disposed = true
+    binding.detach()
+  })
 }

@@ -55,6 +55,7 @@ export function useInputMask(options: UseInputMaskOptions): UseInputMaskResult {
   const committed = useRef(options)
   const attached = useRef<Attached | null>(null)
   const detached = useRef<Detached | null>(null)
+  const reported = useRef('')
 
   const deliver = (instance: InputMask, call: () => void) => {
     setTimeout(() => {
@@ -72,7 +73,10 @@ export function useInputMask(options: UseInputMaskOptions): UseInputMaskResult {
       mask,
       tokens,
       maskPlaceholder,
-      onValueChange: state => deliver(instance, () => committed.current.onValueChange?.(state)),
+      onValueChange(state) {
+        reported.current = state.raw
+        deliver(instance, () => committed.current.onValueChange?.(state))
+      },
       onReject: (text, state) => deliver(instance, () => committed.current.onReject?.(text, state))
     })
 
@@ -81,6 +85,29 @@ export function useInputMask(options: UseInputMaskOptions): UseInputMaskResult {
     }
 
     return instance
+  }
+
+  const settle = (current: Attached, previous: string) => {
+    const { element, instance } = current
+
+    queueMicrotask(() => {
+      current.initial = undefined
+
+      if (attached.current?.instance !== instance) {
+        return
+      }
+
+      if (element.value !== previous) {
+        report(element, previous)
+      }
+
+      if (instance.raw !== reported.current) {
+        const { state } = instance
+
+        reported.current = state.raw
+        deliver(instance, () => committed.current.onValueChange?.(state))
+      }
+    })
   }
 
   const ref = useCallback((node: unknown) => {
@@ -101,9 +128,7 @@ export function useInputMask(options: UseInputMaskOptions): UseInputMaskResult {
       const next: Attached = { element, instance: attach(element), initial }
 
       attached.current = next
-      queueMicrotask(() => {
-        next.initial = undefined
-      })
+      settle(next, initial)
     }
   }, [])
 
@@ -113,35 +138,36 @@ export function useInputMask(options: UseInputMaskOptions): UseInputMaskResult {
 
     committed.current = options
 
-    if (
-      !current ||
-      (mask === options.mask &&
-        tokens === options.tokens &&
-        maskPlaceholder === options.maskPlaceholder)
-    ) {
+    if (!current) {
       return
     }
 
     const { element, instance, initial } = current
+    const previous = element.value
 
-    if (initial === undefined) {
-      const previous = element.value
-
+    if (
+      mask === options.mask &&
+      tokens === options.tokens &&
+      maskPlaceholder === options.maskPlaceholder
+    ) {
+      instance.sync()
+    } else if (initial === undefined) {
       instance.update({
         mask: options.mask,
         tokens: options.tokens,
         maskPlaceholder: options.maskPlaceholder
       })
-
-      if (element.value !== previous) {
-        report(element, previous)
-      }
     } else {
       instance.destroy()
       element.value = initial
       detached.current = null
       current.instance = attach(element)
+      settle(current, initial)
+
+      return
     }
+
+    settle(current, previous)
   })
 
   return { ref }

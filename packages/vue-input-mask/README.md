@@ -75,8 +75,9 @@ useInputMask(field, { mask, onValueChange: state => (raw.value = state.raw) })
 ```
 
 A model value that is not formatted is formatted in the field and written back
-to the model. The callbacks are delivered right after the event that caused
-them has finished.
+to the model. `onValueChange` also tells you the raw value when it changes
+without an edit: a default value, a new mask, a value the model writes. The
+callbacks are delivered right after the event that caused them has finished.
 
 ## Server rendering
 

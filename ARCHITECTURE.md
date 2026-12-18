@@ -305,7 +305,7 @@ instance.state
 instance.setValue(text)   // text reader; no events
 instance.setRaw(raw)      // data reader; no events
 instance.update(pattern | options)  // refits raw into the new mask with the data reader
-instance.sync()           // D11 now, and writes the formatted value back; no-op when nothing was written from outside
+instance.sync()           // D11 now, and writes the formatted value back; with nothing written from outside it does nothing, an open edit included
 instance.destroy()
 ```
 
@@ -411,10 +411,14 @@ const { ref } = useInputMask({ mask: '+48 000 000 000', onValueChange, onReject 
   value comes from `onValueChange` and is kept separately. An accepted edit
   reaches `onChange` with the formatted text (D7); a rejected character does
   not call `onChange`; a parent that does not store the text gets its value put
-  back by React, which the mask reads as a write from outside at the next edit
-  (D11), so the undo history is gone. Not supported: deriving `value` from the
-  raw value (`value={format(raw, mask)}`), because React then writes the old
-  text over a composition in progress.
+  back by React, which the mask reads as a write from outside, so the undo
+  history is gone. When the mask rewrites the field on its own (a value that
+  was not formatted, at attach or written by the parent later; a changed
+  option) the hook sends an `input` event, so the parent stores the formatted
+  text. That event is sent in a microtask after the commit: during a commit
+  React puts the old `value` back before it has processed the new state. Not
+  supported: deriving `value` from the raw value (`value={format(raw, mask)}`),
+  because React then writes the old text over a composition in progress.
 - A8. **Server rendering.** The hook does nothing on the server. The page
   passes a formatted default itself (`format()` needs no DOM); an unformatted
   one is formatted at attach, after hydration.
@@ -437,8 +441,10 @@ const { ref } = useInputMask({ mask: '+48 000 000 000', onValueChange, onReject 
   delivered in a task after the event that caused them. The mask handles the
   event before React does; a state update made at that moment renders with the
   old `value` before React has read the new one, and a controlled input loses
-  the character. For the same reason they are not called after the hook's
-  input is gone.
+  the character. They are not called after the hook's input is gone.
+  `onValueChange` also reports a raw value that changed without an edit: a
+  default value at attach, a changed option, a value written by the parent.
+  The page has no other way to read it.
 
 ## 10. Vue adapter (`@coreui/vue-input-mask`)
 
@@ -461,11 +467,14 @@ useInputMask(field, { mask: '+48 000 000 000', onValueChange, onReject })
   getter that yields an element, a component instance or `null`; `options` is an
   object, a ref or a getter of `createMask`'s options plus `resolveElement`. It
   returns nothing. The mask is attached after the target is in the DOM, in a
-  post-flush watcher, so a default value is formatted one tick after mount. The
+  post-flush watcher and again when the component is mounted (for a target that
+  is not reactive), so a default value is formatted one tick after mount. The
   input is resolved again after every render of the component that called the
   composable: when the target or the input inside it is another element, the
-  old mask is destroyed and a new one attached. The mask is destroyed when the
-  scope is disposed. Nothing is attached on the server.
+  old mask is destroyed and a new one attached. A mask that could not be created
+  (an empty pattern) is tried again at the next change. The mask is destroyed
+  when the scope is disposed and does not come back. Nothing is attached on
+  the server.
 - V2. **Reactive options.** `mask`, `tokens` and `maskPlaceholder` are kept as a
   snapshot and compared by identity, so replacing the options object, changing
   a ref and changing a reactive object in place all call `update()` with all
@@ -474,8 +483,9 @@ useInputMask(field, { mask: '+48 000 000 000', onValueChange, onReject })
 - V3. **Directive.** `v-input-mask` takes a pattern string or an options object.
   `mounted` attaches and looks again one tick later, after the other
   directives of the element have run; `updated` follows a changed option and a
-  changed field; `unmounted` destroys. An equal inline value on a re-render
-  changes nothing. On a component it applies to the component's root element; a
+  changed field; `unmounted` destroys. The binding is watched deeply, so a
+  reactive options object changed in place is followed. An equal inline value
+  on a re-render changes nothing. On a component it applies to the component's root element; a
   component with several root nodes cannot take a directive (Vue warns and does
   not run it): use the composable.
 - V4. **Element resolution.** An `<input>` is used as it is. Another element is
@@ -483,8 +493,8 @@ useInputMask(field, { mask: '+48 000 000 000', onValueChange, onReject })
   is resolved through the nodes it renders, from the first to the last one,
   which for a component with several root nodes (CoreUI's `CFormInput` without
   a floating label) are read from Vue's internal `subTree` (`el` and `anchor`):
-  the public instance does not say where such a component ends. Nothing found →
-  no mask. `resolveElement(target)` replaces the lookup.
+  the public instance does not say where such a component ends. A root input of
+  another type is passed over. Nothing found → no mask. `resolveElement(target)` replaces the lookup.
 - V5. **`v-model`.** The model holds the text the field displays; the raw value
   comes from `onValueChange`. The mask's listeners run in the capture phase on
   the input, before Vue's, so the model receives the formatted text, on a
@@ -496,7 +506,9 @@ useInputMask(field, { mask: '+48 000 000 000', onValueChange, onReject })
   `.trim` and `.number` are not.
 - V6. **Callbacks after the event.** `onValueChange` and `onReject` are
   delivered in a task after the event that caused them, and not after the mask
-  is gone. A state change made while the mask handles the event re-renders
+  is gone. `onValueChange` also reports a raw value that changed without an
+  edit (a default value, a changed option, a value written by the model): the
+  page has no other way to read it. A state change made while the mask handles the event re-renders
   before Vue's own listener has read the field, and `v-model` writes the old
   model back (measured in Chromium: after typing `12` the field was empty).
   `nextTick` is not late enough; it runs between the two listeners.
