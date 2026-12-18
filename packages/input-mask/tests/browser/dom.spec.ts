@@ -722,6 +722,15 @@ describe('writes from outside', () => {
     await vi.waitFor(() => expect(input.value).toBe('1-2'))
   })
 
+  it('D4 leaves the selection alone for an input event that changed nothing', async () => {
+    const { input } = setup()
+
+    await fill(input, '123456', 5, 9)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+
+    expect(caret(input)).toEqual([5, 9])
+  })
+
   it('D11 keeps a value written from outside when the character typed after it is rejected', async () => {
     const { input, mask } = setup()
 

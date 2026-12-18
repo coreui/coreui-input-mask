@@ -360,8 +360,15 @@ export function createMask(
   }
 
   const onInput = (event: Event) => {
-    if (!dispatching && !open?.composing && !(event as InputEvent).isComposing) {
-      reconcile(transaction())
+    const record = transaction()
+
+    if (
+      !dispatching &&
+      !open?.composing &&
+      !(event as InputEvent).isComposing &&
+      (record || element.value !== state.formatted)
+    ) {
+      reconcile(record)
     }
   }
 

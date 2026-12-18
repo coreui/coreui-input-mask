@@ -1,0 +1,91 @@
+# @coreui/vue-input-mask
+
+Vue 3 composable and directive for [CoreUI Input Mask](../../README.md). They
+add a mask to an input you already render: a native `<input>`, CoreUI's
+`CFormInput` or another component that renders one.
+
+> Work in progress: not published to npm yet.
+
+## Composable
+
+```vue
+<script setup>
+import { ref } from 'vue'
+import { useInputMask } from '@coreui/vue-input-mask'
+
+const field = ref(null)
+
+useInputMask(field, {
+  mask: '+48 000 000 000',
+  onValueChange: state => console.log(state.raw, state.complete)
+})
+</script>
+
+<template>
+  <input ref="field" type="tel" />
+</template>
+```
+
+`field` may hold an input, an element that contains one, or a component:
+
+```vue
+<CFormInput ref="field" label="Phone" />
+```
+
+The options are those of `createMask` (`mask`, `tokens`, `maskPlaceholder`,
+`onValueChange`, `onReject`) plus `resolveElement(target)` for a component whose
+input the lookup does not find. They may be an object, a ref or a getter;
+changing `mask`, `tokens` or `maskPlaceholder` updates the mask.
+
+The input has to be of type `text`, `tel`, `search`, `url` or `password`.
+
+## Directive
+
+```vue
+<script setup>
+import { vInputMask } from '@coreui/vue-input-mask'
+</script>
+
+<template>
+  <input v-input-mask="'+48 000 000 000'" />
+  <input v-input-mask="{ mask: '00/00/0000', maskPlaceholder: '_' }" />
+</template>
+```
+
+On a component the directive applies to its root element. A component with
+several root nodes, such as `CFormInput` without a floating label, cannot take
+a directive: use the composable there.
+
+## v-model
+
+`v-model` works as usual and holds the text the field displays. Take the raw
+value from `onValueChange`:
+
+```vue
+<script setup>
+const text = ref('')
+const raw = ref('')
+
+useInputMask(field, { mask, onValueChange: state => (raw.value = state.raw) })
+</script>
+
+<template>
+  <input ref="field" v-model="text" />
+</template>
+```
+
+A model value that is not formatted is formatted in the field and written back
+to the model. The callbacks are delivered right after the event that caused
+them has finished.
+
+## Server rendering
+
+Nothing runs on the server. Render a formatted value yourself:
+
+```js
+import { format } from '@coreui/input-mask'
+
+format('123456789', '+48 000 000 000') // '+48 123 456 789'
+```
+
+Vue 3.4 and later.

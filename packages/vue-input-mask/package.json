@@ -1,0 +1,60 @@
+{
+  "name": "@coreui/vue-input-mask",
+  "description": "Vue composable and directive for CoreUI Input Mask: headless input masking for any input component",
+  "version": "0.0.0",
+  "keywords": [
+    "coreui",
+    "vue",
+    "input-mask",
+    "mask",
+    "composable",
+    "directive",
+    "headless"
+  ],
+  "homepage": "https://coreui.io",
+  "bugs": {
+    "url": "https://github.com/coreui/coreui-input-mask/issues"
+  },
+  "author": "The CoreUI Team (https://github.com/orgs/coreui/people)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/coreui/coreui-input-mask.git",
+    "directory": "packages/vue-input-mask"
+  },
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "rimraf dist && tsc --project tsconfig.build.json",
+    "test": "npm-run-all typecheck test-unit test-browser",
+    "test-browser": "vitest run --project browser",
+    "test-unit": "vitest run --project unit",
+    "typecheck": "tsc --project tsconfig.json"
+  },
+  "dependencies": {
+    "@coreui/input-mask": "0.0.0"
+  },
+  "peerDependencies": {
+    "vue": ">=3.4"
+  },
+  "devDependencies": {
+    "@coreui/vue": "^5.8.0",
+    "@types/node": "^26.6.12",
+    "@vitest/browser-playwright": "^5.1.2",
+    "npm-run-all": "^4.1.5",
+    "playwright": "^1.66.1",
+    "rimraf": "^6.0.1",
+    "vitest": "^5.1.2",
+    "vue": "^3.5.40"
+  }
+}

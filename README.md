@@ -5,8 +5,8 @@ behavior to an `<input>` you already have: no wrapper component, no extra DOM,
 no CSS, no dependencies.
 
 > Work in progress: not published to npm yet. The first release covers fixed
-> patterns, with a React hook. Numbers, dates, dynamic masks and the Vue and
-> Angular packages come later.
+> patterns, with a React hook and a Vue composable and directive. Numbers,
+> dates, dynamic masks and the Angular package come later.
 
 ## Usage
 
@@ -57,6 +57,23 @@ const { ref } = useInputMask({ mask: '+48 000 000 000' })
 ```
 
 See [packages/react-input-mask](packages/react-input-mask/README.md).
+
+## Vue
+
+```js
+import { useInputMask, vInputMask } from '@coreui/vue-input-mask'
+
+const field = ref(null)
+
+useInputMask(field, { mask: '+48 000 000 000' })
+```
+
+```html
+<input ref="field" />
+<input v-input-mask="'00/00/0000'" />
+```
+
+See [packages/vue-input-mask](packages/vue-input-mask/README.md).
 
 ## Pattern
 
