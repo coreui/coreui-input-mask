@@ -111,6 +111,7 @@ describe('useInputMask', () => {
     const input = render(<Field mask="000" onValueChange={() => seen.push('first')} />)
 
     await type(input, '12')
+    await expect.poll(() => seen).toEqual(['first', 'first'])
     input.setSelectionRange(1, 1)
     render(
       <Field
