@@ -9,6 +9,11 @@ import {
 } from 'vue'
 import { type VueInputMaskOptions, createBinding } from './binding.ts'
 
+/**
+ * Adds a mask to the input a template ref points to. Changing `mask`, `tokens` or `maskPlaceholder` updates the mask.
+ * @param target A ref or getter of an input, an element that contains one, or a component.
+ * @param options The options of `createMask` and `resolveElement`, as an object, a ref or a getter.
+ */
 export function useInputMask(
   target: MaybeRefOrGetter<unknown>,
   options: MaybeRefOrGetter<VueInputMaskOptions>

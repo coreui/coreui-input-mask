@@ -1,0 +1,18 @@
+---
+title: "Vue Input Mask Playground"
+name: "Playground"
+description: "Try a pattern and a placeholder and watch the formatted value, the raw value, completeness and the selection."
+---
+
+import InputMaskPlaygroundExample from './examples/InputMaskPlaygroundExample.vue'
+import InputMaskPlaygroundExampleRaw from './examples/InputMaskPlaygroundExample.vue?raw'
+
+Change the pattern or the placeholder and type into the field.
+
+<Example code={InputMaskPlaygroundExampleRaw} name="InputMaskPlaygroundExample" componentName="Vue Input Mask">
+  <InputMaskPlaygroundExample client:only="vue" />
+</Example>
+
+Characters of the pattern: `0` a digit, `a` a letter, `*` a letter or a digit,
+`\` makes the next character fixed. A placeholder character must not be one
+the pattern accepts.

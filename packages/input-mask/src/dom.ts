@@ -10,20 +10,56 @@ import {
 } from './state.ts'
 
 export type InputMaskOptions = MaskOptions & {
+  /**
+   * The pattern: `0` a digit, `a` a letter, `*` a letter or a digit, `\` makes the next character a literal, anything else is a literal.
+   */
   mask: string
+  /**
+   * Called once for every user edit, undo or redo that changed the raw value.
+   */
   onValueChange?: (state: MaskState) => void
+  /**
+   * Called when the mask refuses a whole insertion: a typed character, or a paste of which nothing fits. Not called for a partly accepted paste, a whole-value read or during an IME composition.
+   */
   onReject?: (text: string, state: MaskState) => void
 }
 
 export type InputMask = {
+  /**
+   * What the field shows.
+   */
   readonly formatted: string
+  /**
+   * The characters in the slots, without literals.
+   */
   readonly raw: string
+  /**
+   * `true` when every slot is filled.
+   */
   readonly complete: boolean
+  /**
+   * `{ raw, formatted, selection, complete }`.
+   */
   readonly state: MaskState
+  /**
+   * Reads formatted or unformatted text into the mask. Fires no event; a changed value clears the undo history.
+   */
   setValue(text: string): void
+  /**
+   * Reads data only into the mask. Fires no event; a changed value clears the undo history.
+   */
   setRaw(raw: string): void
+  /**
+   * Changes the pattern or options and refits the raw value. Fires no event; a changed value clears the undo history.
+   */
   update(options: string | InputMaskOptions): void
+  /**
+   * Writes a value your code put into `input.value` back formatted and clears the undo history.
+   */
   sync(): void
+  /**
+   * Removes the mask; the field keeps its value.
+   */
   destroy(): void
 }
 
@@ -54,6 +90,11 @@ shared[REGISTRY] ??= new WeakMap()
 
 const instances = shared[REGISTRY]
 
+/**
+ * Finds the mask of a field.
+ * @param element The input.
+ * @returns The instance, or `undefined` for a field without a mask.
+ */
 export const getInputMask = (element: HTMLInputElement): InputMask | undefined =>
   instances.get(element)
 
@@ -92,6 +133,13 @@ const removedRange = (previous: string, value: string, caret: number) => {
     undefined
 }
 
+/**
+ * Adds a mask to an input of type `text`, `tel`, `search`, `url` or `password`. Called again on the same input, it updates that instance.
+ * @param element The input.
+ * @param options A pattern, or the pattern with options.
+ * @returns The instance of the field.
+ * @throws {TypeError} For an input of another type, or an invalid pattern or placeholder.
+ */
 export function createMask(
   element: HTMLInputElement,
   options: string | InputMaskOptions

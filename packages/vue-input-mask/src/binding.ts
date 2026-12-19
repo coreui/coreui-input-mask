@@ -1,6 +1,15 @@
-import { type InputMask, type InputMaskOptions, createMask } from '@coreui/input-mask'
+import {
+ type InputMask, type InputMaskOptions, type MaskState, createMask
+} from '@coreui/input-mask'
 
-export type VueInputMaskOptions = InputMaskOptions & {
+export type VueInputMaskOptions = Omit<InputMaskOptions, 'onValueChange'> & {
+  /**
+   * Called when the raw value changes: after a user edit, undo or redo, and also for a default value, a new mask or a value the model writes.
+   */
+  onValueChange?: (state: MaskState) => void
+  /**
+   * Finds the input in the target, for a component whose input the default lookup does not find.
+   */
   resolveElement?: (target: unknown) => HTMLInputElement | null
 }
 

@@ -1,0 +1,53 @@
+{
+  "name": "UseInputMaskOptions",
+  "props": [
+    {
+      "name": "mask",
+      "type": "string",
+      "default": null,
+      "description": "The pattern: `0` a digit, `a` a letter, `*` a letter or a digit, `\\` makes the next character a literal, anything else is a literal.",
+      "since": null,
+      "deprecated": null
+    },
+    {
+      "name": "maskPlaceholder",
+      "type": "string",
+      "default": null,
+      "description": "A guide shown in the empty slots while the user types. One character fills every slot; a longer guide needs one character for every character of the pattern, a `\\` escape not counted.",
+      "since": null,
+      "deprecated": null
+    },
+    {
+      "name": "onReject",
+      "type": "(text: string, state: MaskState) => void",
+      "default": null,
+      "description": "Called when the mask refuses a whole insertion: a typed character, or a paste of which nothing fits. Not called for a partly accepted paste, a whole-value read or during an IME composition.",
+      "since": null,
+      "deprecated": null
+    },
+    {
+      "name": "onValueChange",
+      "type": "(state: MaskState) => void",
+      "default": null,
+      "description": "Called when the raw value changes: after a user edit, undo or redo, and also for a default value, a new mask or a value set from outside.",
+      "since": null,
+      "deprecated": null
+    },
+    {
+      "name": "resolveElement",
+      "type": "((node: unknown) => HTMLInputElement | null)",
+      "default": null,
+      "description": "Finds the input in what `ref` received, for a component whose input the default lookup does not find.",
+      "since": null,
+      "deprecated": null
+    },
+    {
+      "name": "tokens",
+      "type": "Record<string, TokenDefinition>",
+      "default": null,
+      "description": "Adds or replaces token characters. Each key is one character of the pattern.",
+      "since": null,
+      "deprecated": null
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+---
+title: "Input Mask Forms"
+name: "Forms"
+description: "Submit, reset and read a masked field in a native form."
+js:
+  - /vendor/coreui-input-mask.min.js
+---
+
+import forms from '../snippets/forms.js?raw'
+
+A masked field submits what it shows, the formatted text. Read the raw value
+from the mask:
+
+<Example code={`<form id="imForm">
+  <label class="form-label" for="imFormPhone">Phone</label>
+  <input class="form-control mb-2" id="imFormPhone" name="phone" type="tel" data-coreui-input-mask="+48 000 000 000" required aria-describedby="imFormResult">
+  <button class="btn btn-primary" type="submit">Send</button>
+  <button class="btn btn-secondary" type="reset">Reset</button>
+  <output class="d-block mt-2" id="imFormResult"></output>
+</form>`} sandboxJs={forms} />
+
+<Code code={forms} lang="js" />
+
+## Reset
+
+A form reset restores the field's default value and the mask formats it again.
+The undo history is cleared.
+
+## Values written by your code
+
+```js
+mask.setValue('+48 123 456 789') // formatted or unformatted text
+mask.setRaw('123456789')         // data only
+```
+
+Neither sends an event or calls `onValueChange`. A value your code writes to
+`input.value` directly is read the next time you read the mask; call
+`mask.sync()` to write it back formatted.
+
+## Validation
+
+`complete` is `true` when every slot is filled. The mask sets no validity of
+its own, so combine it with `setCustomValidity()`:
+
+```js
+input.setCustomValidity(mask.complete || mask.raw === '' ? '' : 'Fill in the whole number')
+```

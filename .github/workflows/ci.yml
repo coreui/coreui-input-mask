@@ -26,6 +26,22 @@ jobs:
       - run: npm test
       - run: npm run size
 
+  docs:
+    name: Docs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24.x
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run test-docs-api
+      - run: npm run docs:api
+      - run: test -z "$(git status --porcelain -- packages)"
+      - run: npm run docs:build
+
   react-18:
     name: React 18 (peer floor)
     runs-on: ubuntu-latest
@@ -37,7 +53,7 @@ jobs:
           cache: npm
       - name: Install with React 18
         run: |
-          npm pkg set overrides.react=18.3.1 overrides.react-dom=18.3.1
+          npm pkg set overrides.react=18.3.1 overrides.react-dom=18.3.1 'overrides.@types/react=^18.3.27' 'overrides.@types/react-dom=^18.3.7'
           npm pkg set devDependencies.react=18.3.1 devDependencies.react-dom=18.3.1 'devDependencies.@types/react=^18.3.27' 'devDependencies.@types/react-dom=^18.3.7' --workspace @coreui/react-input-mask
           rm package-lock.json
           npm install --no-audit --no-fund

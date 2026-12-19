@@ -1,0 +1,40 @@
+---
+title: "Input Mask Playground"
+name: "Playground"
+description: "Try a pattern and a placeholder and watch the formatted value, the raw value, completeness and the selection."
+js:
+  - /vendor/coreui-input-mask.min.js
+---
+
+import playground from '../snippets/playground.js?raw'
+
+Change the pattern or the placeholder and type into the field.
+
+<Example code={`<div class="row g-3">
+  <div class="col-md-6">
+    <label class="form-label" for="imPlaygroundPattern">Pattern</label>
+    <input class="form-control font-monospace" id="imPlaygroundPattern" value="+48 000 000 000" spellcheck="false" aria-describedby="imPlaygroundError">
+    <div class="invalid-feedback" id="imPlaygroundError"></div>
+  </div>
+  <div class="col-md-6">
+    <label class="form-label" for="imPlaygroundPlaceholder">Placeholder</label>
+    <input class="form-control font-monospace" id="imPlaygroundPlaceholder" value="" spellcheck="false" placeholder="none">
+  </div>
+  <div class="col-12">
+    <label class="form-label" for="imPlaygroundField">Field</label>
+    <input class="form-control" id="imPlaygroundField" type="text">
+  </div>
+  <dl class="col-12 row mt-3 mb-0">
+    <dt class="col-sm-3">formatted</dt><dd class="col-sm-9"><span class="font-monospace" id="imPlaygroundFormatted"></span></dd>
+    <dt class="col-sm-3">raw</dt><dd class="col-sm-9"><span class="font-monospace" id="imPlaygroundRaw"></span></dd>
+    <dt class="col-sm-3">complete</dt><dd class="col-sm-9"><span class="font-monospace" id="imPlaygroundComplete"></span></dd>
+    <dt class="col-sm-3">selection</dt><dd class="col-sm-9"><span class="font-monospace" id="imPlaygroundSelection"></span></dd>
+    <dt class="col-sm-3">last rejected</dt><dd class="col-sm-9"><span class="font-monospace" id="imPlaygroundRejected"></span></dd>
+  </dl>
+</div>`} sandboxJs={playground} />
+
+<Code code={playground} lang="js" />
+
+Characters of the pattern: `0` a digit, `a` a letter, `*` a letter or a digit,
+`\` makes the next character fixed. A placeholder character must not be one
+the pattern accepts.

@@ -1,0 +1,45 @@
+---
+title: "vInputMask"
+name: "vInputMask"
+description: "Element and value of vInputMask, the Vue directive of CoreUI Input Mask."
+---
+
+import Options from '@api/VueInputMaskOptions.api.json'
+
+```ts
+vInputMask: ObjectDirective<HTMLElement, string | VueInputMaskOptions>
+```
+
+```vue
+<script setup>
+import { vInputMask } from '@coreui/vue-input-mask'
+</script>
+
+<template>
+  <input v-input-mask="'+48 000 000 000'">
+  <input v-input-mask="{ mask: '00/00/0000', maskPlaceholder: '_' }">
+</template>
+```
+
+## Element
+
+The directive masks the input it is placed on, or the first input of type
+`text`, `tel`, `search`, `url` or `password` inside the element. On a
+component it applies to the component's root element. A component with
+several root nodes, such as `CFormInput` without a floating label, cannot take
+a directive: put it on an element around the component, or use
+[useInputMask](/api/use-input-mask/).
+
+When the input inside the element is replaced, the mask moves to the new one.
+When the element unmounts, the mask is removed and the field keeps its value.
+
+## Value
+
+A pattern string, or the options of `useInputMask`. A new value, or options
+changed in place, update the mask. `mask` and `maskPlaceholder` are compared by
+value, so an equal string written inline in the template changes nothing when
+the component renders again. `tokens` is compared by identity: a `tokens`
+object written inline updates the mask on every render, so keep it outside the
+template.
+
+<Api data={Options} />

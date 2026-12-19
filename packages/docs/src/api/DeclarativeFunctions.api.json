@@ -1,0 +1,21 @@
+{
+  "name": "DeclarativeFunctions",
+  "props": [
+    {
+      "name": "initInputMasks",
+      "type": "(root?: Document | DocumentFragment | Element) => InputMask[]",
+      "default": null,
+      "description": "Masks every input with `data-coreui-input-mask` under a root, and follows a changed pattern or placeholder of one masked earlier.",
+      "since": null,
+      "deprecated": null
+    },
+    {
+      "name": "getInputMask",
+      "type": "((element: HTMLInputElement) => InputMask | undefined)",
+      "default": null,
+      "description": "Finds the mask of a field.",
+      "since": null,
+      "deprecated": null
+    }
+  ]
+}

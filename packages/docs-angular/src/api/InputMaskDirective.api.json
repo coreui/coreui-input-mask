@@ -1,0 +1,46 @@
+{
+  "name": "InputMaskDirective",
+  "props": [
+    {
+      "name": "cInputMask",
+      "type": "string | InputMaskConfig | null",
+      "default": null,
+      "description": "The pattern, or the pattern with `tokens` and `maskPlaceholder`. An empty value removes the mask.",
+      "since": null,
+      "deprecated": null
+    },
+    {
+      "name": "cInputMaskModel",
+      "type": "InputMaskModel",
+      "default": "'raw'",
+      "description": "What the form control holds: the characters in the slots, or the text of the field.",
+      "since": null,
+      "deprecated": null
+    }
+  ],
+  "events": [
+    {
+      "name": "cInputMaskReject",
+      "description": "Fires with `{ text, state }` when the mask refuses a whole insertion: a typed character, or a paste of which nothing fits. Not for a partly accepted paste, a written value or during an IME composition.",
+      "properties": [
+        {
+          "name": "$event",
+          "type": "InputMaskReject",
+          "description": ""
+        }
+      ]
+    },
+    {
+      "name": "cInputMaskValueChange",
+      "description": "Fires after an edit of the user with `{ formatted, raw, complete, selection }`.",
+      "properties": [
+        {
+          "name": "$event",
+          "type": "MaskState",
+          "description": ""
+        }
+      ]
+    }
+  ],
+  "imports": "import { InputMaskDirective } from '@coreui/angular-input-mask'"
+}

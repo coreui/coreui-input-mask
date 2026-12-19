@@ -1,13 +1,25 @@
-import { type InputMask, type InputMaskOptions, createMask } from '@coreui/input-mask'
+import {
+ type InputMask, type InputMaskOptions, type MaskState, createMask
+} from '@coreui/input-mask'
 import {
  type RefCallback, useCallback, useEffect, useLayoutEffect, useRef
 } from 'react'
 
-export type UseInputMaskOptions = InputMaskOptions & {
+export type UseInputMaskOptions = Omit<InputMaskOptions, 'onValueChange'> & {
+  /**
+   * Called when the raw value changes: after a user edit, undo or redo, and also for a default value, a new mask or a value set from outside.
+   */
+  onValueChange?: (state: MaskState) => void
+  /**
+   * Finds the input in what `ref` received, for a component whose input the default lookup does not find.
+   */
   resolveElement?: (node: unknown) => HTMLInputElement | null
 }
 
 export type UseInputMaskResult = {
+  /**
+   * A callback ref for an input, an element that contains one, or a handle with an `input` property.
+   */
   ref: RefCallback<unknown>
 }
 
@@ -51,6 +63,11 @@ const report = (element: HTMLInputElement, previous: string) => {
   element.dispatchEvent(new Event('input', { bubbles: true }))
 }
 
+/**
+ * Adds a mask to the input that receives `ref`. Causes no render of its own; the callbacks run right after the event that caused them.
+ * @param options The options of `createMask` and `resolveElement`.
+ * @returns `{ ref }`.
+ */
 export function useInputMask(options: UseInputMaskOptions): UseInputMaskResult {
   const committed = useRef(options)
   const attached = useRef<Attached | null>(null)

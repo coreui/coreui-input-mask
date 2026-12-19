@@ -1,0 +1,25 @@
+{
+  "name": "@coreui/react-input-mask-docs",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "clean": "rimraf dist",
+    "dev": "astro dev --port 9005",
+    "docs-build": "astro build",
+    "preview": "astro preview --port 9005"
+  },
+  "dependencies": {
+    "@astrojs/mdx": "^8.2.0",
+    "@astrojs/react": "^7.1.10",
+    "@coreui/astro-docs": "^0.1.22",
+    "@coreui/coreui": "^5.10.0",
+    "@coreui/input-mask": "0.0.0",
+    "@coreui/react-input-mask": "0.0.0",
+    "astro": "^7.5.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "rimraf": "^6.1.5",
+    "sass": "^1.109.0"
+  }
+}

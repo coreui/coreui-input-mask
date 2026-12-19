@@ -1,0 +1,25 @@
+---
+title: "createMask"
+name: "createMask"
+description: "Options and instance of createMask, the DOM adapter of CoreUI Input Mask."
+---
+
+import InputMask from '@api/InputMask.api.json'
+import InputMaskOptions from '@api/InputMaskOptions.api.json'
+
+```ts
+createMask(element: HTMLInputElement, options: string | InputMaskOptions): InputMask
+```
+
+`options` is a pattern string or an object. Calling `createMask` again on the
+same element updates its instance and returns it.
+
+## Options
+
+<Api data={InputMaskOptions} />
+
+## Instance
+
+<Api data={InputMask} />
+
+A form reset and a value written from outside also clear the undo history.

@@ -1,0 +1,64 @@
+---
+title: "useInputMask"
+name: "useInputMask"
+description: "Target and options of useInputMask, the Vue composable of CoreUI Input Mask."
+---
+
+import Options from '@api/VueInputMaskOptions.api.json'
+
+```ts
+useInputMask(
+  target: MaybeRefOrGetter<unknown>,
+  options: MaybeRefOrGetter<VueInputMaskOptions>
+): void
+```
+
+Call it in `setup`. It returns nothing: the state comes to `onValueChange`, and
+the displayed text is in the field and in its `v-model`.
+
+## Target
+
+`target` is a ref or a getter. It may hold:
+
+- an `<input>`;
+- an element that contains one: the first input of type `text`, `tel`,
+  `search`, `url` or `password` inside it is masked;
+- a component: the input it exposes as `inputRef`, otherwise its root element,
+  searched in the same way.
+
+A component that renders several root nodes and exposes nothing, such as
+`CFormInput` from `@coreui/vue` 5 without a floating label, needs an element
+around it or `resolveElement`:
+
+```vue
+<div ref="field">
+  <CFormInput label="Phone" />
+</div>
+```
+
+```vue
+<CFormInput id="phone" ref="field" label="Phone" />
+```
+
+```js
+useInputMask(field, {
+  mask: '+48 000 000 000',
+  resolveElement: () => document.querySelector('#phone')
+})
+```
+
+The input is looked up again after every render of the component that called
+`useInputMask`. When the target or the input inside it is another element, the
+mask moves to it. A default value is formatted when the mask attaches, after
+the component has mounted.
+
+## Options
+
+An object, a ref or a getter. Changing `mask`, `tokens` or `maskPlaceholder`
+updates the mask; `onValueChange` and `onReject` are read from the options
+when they are called.
+
+<Api data={Options} />
+
+`onValueChange` and `onReject` are called right after the event that caused
+them has finished, and not after the mask is gone.

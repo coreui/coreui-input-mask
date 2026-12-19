@@ -1,0 +1,31 @@
+---
+title: "Input Mask Functions"
+name: "Functions"
+description: "The pure functions of CoreUI Input Mask and the helpers of the declarative build."
+---
+
+import DeclarativeFunctions from '@api/DeclarativeFunctions.api.json'
+import Functions from '@api/Functions.api.json'
+
+## Without a DOM
+
+```js
+import { format, unformat } from '@coreui/input-mask'
+
+format('123456789', '+48 000 000 000')         // '+48 123 456 789'
+unformat('+48 123 456 789', '+48 000 000 000') // '123456789'
+```
+
+<Api data={Functions} />
+
+`format` and `unformat` take a pattern or a compiled mask; `createState`,
+`createStateFromRaw` and `applyEdit` take the result of `compileMask`. `applyEdit` takes one edit:
+`{ type: 'insert', text: '1' }`, `{ type: 'paste', text }`,
+`{ type: 'deleteBackward' }`, `{ type: 'deleteForward' }` or
+`{ type: 'select', start, end }` with an optional `direction`.
+
+## Declarative build
+
+<Api data={DeclarativeFunctions} />
+
+See [Data attributes](/guides/data-attributes/).

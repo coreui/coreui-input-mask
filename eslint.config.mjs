@@ -96,7 +96,7 @@ export default [
       'import/no-unresolved': [
         'error',
         {
-          ignore: ['^@coreui/input-mask(/auto)?$', '^typescript-eslint$', '^vitest/config$', '^@vitest/']
+          ignore: ['^@coreui/input-mask(/auto)?$', '^@coreui/react-input-mask$', '^typescript-eslint$', '^vitest/config$', '^@vitest/']
         }
       ],
       'import/no-useless-path-segments': 'error',
@@ -208,13 +208,25 @@ export default [
     }
   },
   {
-    files: ['**/*.config.{mjs,ts}', '**/build/*.mjs'],
+    files: ['**/*.config.{mjs,ts}', '**/build/*.mjs', 'scripts/*.mjs'],
     languageOptions: {
       globals: globals.node
     },
     rules: {
       'no-console': 'off',
       'unicorn/no-top-level-side-effects': 'off'
+    }
+  },
+  {
+    files: ['scripts/docs-api.mjs'],
+    rules: {
+      'no-bitwise': 'off'
+    }
+  },
+  {
+    files: ['packages/docs/src/content/docs/snippets/**/*.js'],
+    languageOptions: {
+      globals: { CoreUIInputMask: 'readonly' }
     }
   },
   {
@@ -230,7 +242,7 @@ export default [
     }
   },
   {
-    files: ['packages/angular-input-mask/**/*.ts'],
+    files: ['packages/angular-input-mask/**/*.ts', 'packages/docs-angular/**/*.ts'],
     rules: {
       '@stylistic/lines-between-class-members': 'off',
       'import/no-unassigned-import': ['error', { allow: ['@angular/compiler', 'zone.js'] }],

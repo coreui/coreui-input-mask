@@ -1,0 +1,13 @@
+{
+  "name": "UseInputMaskResult",
+  "props": [
+    {
+      "name": "ref",
+      "type": "RefCallback<unknown>",
+      "default": null,
+      "description": "A callback ref for an input, an element that contains one, or a handle with an `input` property.",
+      "since": null,
+      "deprecated": null
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+---
+title: "useInputMask"
+name: "useInputMask"
+description: "Options and result of useInputMask, the React hook of CoreUI Input Mask."
+---
+
+import UseInputMaskOptions from '@api/UseInputMaskOptions.api.json'
+import UseInputMaskResult from '@api/UseInputMaskResult.api.json'
+
+```ts
+useInputMask(options: UseInputMaskOptions): UseInputMaskResult
+```
+
+The hook causes no render of its own. `onValueChange` and `onReject` are
+called right after the event that caused them has finished, so a state update
+made in them cannot interrupt React's own handling of that event.
+
+## Options
+
+<Api data={UseInputMaskOptions} />
+
+## Options that change
+
+`mask`, `tokens` and `maskPlaceholder` are compared by identity after each
+render. A change updates the mask and refits the raw value to it. Keep a
+`tokens` object outside the component or in `useMemo`:
+
+```tsx
+const tokens = { X: /[0-9a-f]/i }
+
+function Hex() {
+  const { ref } = useInputMask({ mask: 'XX-XX', tokens })
+
+  return <input ref={ref} />
+}
+```
+
+Callbacks can be new functions on every render; the latest ones are called.
+
+## Result
+
+<Api data={UseInputMaskResult} />

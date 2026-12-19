@@ -33,6 +33,11 @@ const attach = (element: HTMLInputElement): InputMask | undefined => {
   }
 }
 
+/**
+ * Masks every input with `data-coreui-input-mask` under a root, and follows a changed pattern or placeholder of one masked earlier.
+ * @param root A document, an element, the input itself, a fragment or a shadow root; `document` when omitted.
+ * @returns The instances of the fields with the attribute, without those whose mask your code created.
+ */
 export function initInputMasks(root?: Document | DocumentFragment | Element): InputMask[] {
   const scope = root ?? (typeof document === 'undefined' ? undefined : document)
 

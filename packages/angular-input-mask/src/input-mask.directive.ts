@@ -65,10 +65,22 @@ const same = (a: Applied, b: Applied) =>
   ]
 })
 export class InputMaskDirective implements ControlValueAccessor, DoCheck, OnDestroy {
+  /**
+   * The pattern, or the pattern with `tokens` and `maskPlaceholder`. An empty value removes the mask.
+   */
   readonly cInputMask = input<InputMaskConfig | string | null>()
+  /**
+   * What the form control holds: the characters in the slots, or the text of the field.
+   */
   readonly cInputMaskModel = input<InputMaskModel>('raw')
 
+  /**
+   * Fires with `{ text, state }` when the mask refuses a whole insertion: a typed character, or a paste of which nothing fits. Not for a partly accepted paste, a written value or during an IME composition.
+   */
   readonly cInputMaskReject = output<InputMaskReject>()
+  /**
+   * Fires after an edit of the user with `{ formatted, raw, complete, selection }`.
+   */
   readonly cInputMaskValueChange = output<MaskState>()
 
   private readonly state = signal<MaskState | undefined>(undefined, {
@@ -76,8 +88,17 @@ export class InputMaskDirective implements ControlValueAccessor, DoCheck, OnDest
       a?.formatted === b?.formatted && a?.raw === b?.raw && a?.complete === b?.complete
   })
 
+  /**
+   * `true` when every slot is filled; `false` while the field has no mask.
+   */
   readonly complete = computed(() => this.state()?.complete ?? false)
+  /**
+   * What the field shows; empty while the field has no mask.
+   */
   readonly formatted = computed(() => this.state()?.formatted ?? '')
+  /**
+   * The characters in the slots, without literals; empty while the field has no mask.
+   */
   readonly raw = computed(() => this.state()?.raw ?? '')
 
   protected onTouched = () => {}

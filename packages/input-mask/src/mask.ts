@@ -1,7 +1,16 @@
+/**
+ * What one token character accepts: a pattern, or a pattern tested after `transform`.
+ */
 export type TokenDefinition = RegExp | { test: RegExp; transform: (char: string) => string }
 
 export type MaskOptions = {
+  /**
+   * Adds or replaces token characters. Each key is one character of the pattern.
+   */
   tokens?: Record<string, TokenDefinition>
+  /**
+   * A guide shown in the empty slots while the user types. One character fills every slot; a longer guide needs one character for every character of the pattern, a `\` escape not counted.
+   */
   maskPlaceholder?: string
 }
 
@@ -36,6 +45,13 @@ export const accept = (token: Token, char: string): string | undefined => {
 
 const stateless = (test: RegExp) => new RegExp(test.source, test.flags.replace(/[gy]/g, ''))
 
+/**
+ * Compiles a pattern once for the functions that take a mask.
+ * @param pattern The pattern.
+ * @param options `tokens` and `maskPlaceholder`.
+ * @returns The compiled mask.
+ * @throws {TypeError} For an invalid pattern or placeholder.
+ */
 export function compileMask(pattern: string, options: MaskOptions = {}): Mask {
   const definitions = { ...DEFAULT_TOKENS, ...options.tokens }
   const tokens: Token[] = []

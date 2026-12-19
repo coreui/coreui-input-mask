@@ -1,0 +1,28 @@
+---
+title: "React Input Mask Functions"
+name: "Functions"
+description: "The pure functions of CoreUI Input Mask, imported from @coreui/input-mask."
+---
+
+import Functions from '@api/Functions.api.json'
+
+## Without a DOM
+
+The functions come from `@coreui/input-mask`, which npm installs with the hook:
+
+```tsx
+import { format, unformat } from '@coreui/input-mask'
+
+format('123456789', '+48 000 000 000')         // '+48 123 456 789'
+unformat('+48 123 456 789', '+48 000 000 000') // '123456789'
+```
+
+<Api data={Functions} />
+
+`format` and `unformat` take a pattern or a compiled mask; `createState`,
+`createStateFromRaw` and `applyEdit` take the result of `compileMask`. `applyEdit` takes one edit:
+`{ type: 'insert', text: '1' }`, `{ type: 'paste', text }`,
+`{ type: 'deleteBackward' }`, `{ type: 'deleteForward' }` or
+`{ type: 'select', start, end }` with an optional `direction`.
+
+See [Server rendering](/getting-started/installation/#server-rendering).

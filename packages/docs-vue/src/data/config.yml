@@ -1,0 +1,31 @@
+siteName: CoreUI Input Mask
+edition: free
+proBanner: false
+framework: Vue.js
+frameworkKey: vue
+frameworks:
+  - name: Angular
+    key: angular
+    href: https://coreui.io/input-mask/angular/docs/getting-started/introduction/
+  - name: JavaScript / Vanilla JS
+    key: bootstrap
+    href: https://coreui.io/input-mask/docs/getting-started/introduction/
+  - name: React.js
+    key: react
+    href: https://coreui.io/input-mask/react/docs/getting-started/introduction/
+  - name: Vue.js
+    key: vue
+    href: https://coreui.io/input-mask/vue/docs/getting-started/introduction/
+header:
+  github: https://github.com/coreui/coreui-input-mask
+  x: https://x.com/core_ui
+  discord: https://discord.gg/KnqfbJT4dh
+seo:
+  url: https://coreui.io/input-mask/vue/docs
+  titleTemplate: "%s · CoreUI Input Mask"
+  description: "Vue composable and directive for input masking on any input, a native one or a component: phone numbers, codes, dates and IDs. MIT licensed."
+  image: https://coreui.io/images/og-image.jpg
+  twitter: core_ui
+  author: CoreUI
+  themeColor: "#321fdb"
+  favicon: /favicon.svg
