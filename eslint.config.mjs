@@ -96,7 +96,7 @@ export default [
       'import/no-unresolved': [
         'error',
         {
-          ignore: ['^@coreui/input-mask$', '^typescript-eslint$', '^vitest/config$', '^@vitest/']
+          ignore: ['^@coreui/input-mask(/auto)?$', '^typescript-eslint$', '^vitest/config$', '^@vitest/']
         }
       ],
       'import/no-useless-path-segments': 'error',
@@ -213,7 +213,20 @@ export default [
       globals: globals.node
     },
     rules: {
+      'no-console': 'off',
       'unicorn/no-top-level-side-effects': 'off'
+    }
+  },
+  {
+    files: ['packages/input-mask/src/browser.ts', 'packages/input-mask/tests/types/consumer.ts'],
+    rules: {
+      'import/no-unassigned-import': ['error', { allow: ['**/auto.ts', '@coreui/input-mask/auto'] }]
+    }
+  },
+  {
+    files: ['packages/input-mask/src/declarative.ts'],
+    rules: {
+      'no-console': ['error', { allow: ['error'] }]
     }
   },
   {

@@ -45,6 +45,56 @@ format('123456789', '+48 000 000 000')       // '+48 123 456 789'
 unformat('+48 123 456 789', '+48 000 000 000') // '123456789'
 ```
 
+## Without JavaScript of your own
+
+Put the pattern in an attribute and load one file:
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/@coreui/input-mask@VERSION/dist/coreui-input-mask.min.js"></script>
+
+<input id="phone" type="tel" data-coreui-input-mask="+48 000 000 000">
+<input data-coreui-input-mask="00/00/0000" data-coreui-input-mask-placeholder="_">
+```
+
+Replace `VERSION` with the release you use. The file masks every `<input>` that
+carries `data-coreui-input-mask` once the document is parsed, wherever the
+script tag stands and also with `defer` or `async`. It adds one global,
+`CoreUIInputMask`, with the same functions as the package:
+
+```js
+document.querySelector('form').addEventListener('submit', () => {
+  const mask = CoreUIInputMask.getInputMask(document.querySelector('#phone'))
+
+  mask.raw      // '123456789'
+  mask.complete // true
+})
+
+CoreUIInputMask.initInputMasks(container) // after you add fields to the page
+```
+
+`getInputMask` returns `undefined` for a field that has no mask, so also
+before the document is parsed.
+
+`dist/coreui-input-mask.esm.min.js` is the same as one ES module for
+`<script type="module">`. With a bundler, `import '@coreui/input-mask/auto'`
+starts the same scan, and `initInputMasks(root)` and `getInputMask(input)` are
+exports of the package.
+
+- `initInputMasks(root = document)` takes a document, an element, the input
+  itself, a fragment or a shadow root. The scan does not reach into shadow
+  roots by itself.
+- A second call follows a changed pattern and a changed or removed
+  placeholder. A field whose attribute was removed keeps its mask until
+  `getInputMask(input).destroy()`.
+- Fields added later are not watched: call `initInputMasks` for them.
+- A field that cannot be masked is reported with `console.error` and the scan
+  goes on; a field whose new pattern is refused keeps its old mask.
+- A field whose mask your code, or a React, Vue or Angular adapter, created
+  first is left alone: do not put the attribute on those.
+- Custom tokens are not read from attributes; use `createMask`.
+- Loading the file twice, or next to a bundle that has the library, does not
+  mask a field twice.
+
 ## React
 
 ```tsx
