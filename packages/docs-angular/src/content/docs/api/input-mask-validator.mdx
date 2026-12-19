@@ -1,0 +1,30 @@
+---
+title: "inputMaskValidator"
+name: "inputMaskValidator"
+description: "The Reactive Forms validator of CoreUI Input Mask for Angular."
+---
+
+import InputMaskValidator from '@api/InputMaskValidator.api.json'
+
+```ts
+import { FormControl, Validators } from '@angular/forms'
+import { inputMaskValidator } from '@coreui/angular-input-mask'
+
+const phone = new FormControl('', {
+  validators: [Validators.required, inputMaskValidator('+48 000 000 000')]
+})
+```
+
+<Api data={InputMaskValidator} />
+
+- `config` is what `cInputMask` takes. Without a pattern every value passes; a
+  pattern or a placeholder the mask refuses throws a `TypeError` when the
+  validator is created.
+- `model` is what `cInputMaskModel` is, `'raw'` by default.
+- A value that is not a string is read as `String(value)`. A value that is too
+  long or holds characters the mask rejects fails.
+- The error is `{ inputMask: { mask, value } }`, with the pattern and the value
+  as text.
+
+The validator keeps the mask it was created with. See
+[Forms](/guides/forms/#validation).

@@ -1,0 +1,53 @@
+{
+  "name": "Functions",
+  "props": [
+    {
+      "name": "format",
+      "type": "(text: string, mask: string | Mask) => string",
+      "default": null,
+      "description": "Formats text with a mask, without a DOM.",
+      "since": null,
+      "deprecated": null
+    },
+    {
+      "name": "unformat",
+      "type": "(text: string, mask: string | Mask) => string",
+      "default": null,
+      "description": "Reads the raw value of formatted text, without a DOM.",
+      "since": null,
+      "deprecated": null
+    },
+    {
+      "name": "compileMask",
+      "type": "(pattern: string, options?: MaskOptions) => Mask",
+      "default": null,
+      "description": "Compiles a pattern once for the functions that take a mask.",
+      "since": null,
+      "deprecated": null
+    },
+    {
+      "name": "createState",
+      "type": "(mask: Mask, text?: string, caret?: number) => MaskState",
+      "default": null,
+      "description": "Reads text into a mask the way the field reads pasted text.",
+      "since": null,
+      "deprecated": null
+    },
+    {
+      "name": "createStateFromRaw",
+      "type": "(mask: Mask, raw: string, selection?: MaskSelection) => MaskState",
+      "default": null,
+      "description": "Reads a raw value into a mask.",
+      "since": null,
+      "deprecated": null
+    },
+    {
+      "name": "applyEdit",
+      "type": "(mask: Mask, state: MaskState, edit: Edit) => MaskState",
+      "default": null,
+      "description": "Applies one edit to a state, as the field does: `insert` and `paste` with `text`, `deleteBackward`, `deleteForward`, or `select` with `start` and `end`.",
+      "since": null,
+      "deprecated": null
+    }
+  ]
+}

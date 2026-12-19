@@ -30,9 +30,11 @@ const apply = () => {
       onReject: text => show('Rejected', JSON.stringify(text))
     })
     pattern.classList.remove('is-invalid')
+    pattern.removeAttribute('aria-invalid')
     error.textContent = ''
   } catch (error_) {
     pattern.classList.add('is-invalid')
+    pattern.setAttribute('aria-invalid', 'true')
     error.textContent = error_.message
   }
 

@@ -1,0 +1,22 @@
+---
+title: "Angular Input Mask Playground"
+name: "Playground"
+description: "Try a pattern and a placeholder and watch the formatted value, the raw value, completeness and the selection."
+---
+
+import { InputMaskPlaygroundExample } from './examples/input-mask-playground-example'
+import InputMaskPlaygroundExampleRaw from './examples/input-mask-playground-example.ts?raw'
+
+Change the pattern or the placeholder and type into the field.
+
+<Example code={InputMaskPlaygroundExampleRaw} lang="ts" name="InputMaskPlaygroundExample" componentName="Angular Input Mask">
+  <InputMaskPlaygroundExample client:visible />
+</Example>
+
+Characters of the pattern: `0` a digit, `a` a letter, `*` a letter or a digit,
+`\` makes the next character fixed. A placeholder character must not be one
+the pattern accepts.
+
+The playground checks a pattern with `compileMask` before it passes it to the
+directive, so a pattern still being typed shows its error and the field keeps
+the last valid mask.

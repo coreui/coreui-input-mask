@@ -1,0 +1,40 @@
+---
+title: "cInputMask"
+name: "cInputMask"
+description: "Inputs, outputs and signals of cInputMask, the Angular directive of CoreUI Input Mask."
+---
+
+import InputMaskDirective from '@api/InputMaskDirective.api.json'
+import InputMaskSignals from '@api/InputMaskSignals.api.json'
+
+```html
+<input cInputMask="+48 000 000 000" #phone="cInputMask" />
+```
+
+`InputMaskDirective` is a standalone directive with the selector
+`input[cInputMask]`, exported as `cInputMask`. It is the `ControlValueAccessor`
+of the input; another custom accessor on the same element is not supported.
+
+## Inputs and outputs
+
+<Api data={InputMaskDirective} />
+
+## Signals
+
+Read them through a template reference, `#phone="cInputMask"`, or with
+`viewChild(InputMaskDirective)`.
+
+<Api data={InputMaskSignals} />
+
+## Types
+
+```ts
+import type { InputMaskConfig, InputMaskModel, InputMaskReject } from '@coreui/angular-input-mask'
+
+type InputMaskConfig = MaskOptions & { mask: string }
+type InputMaskModel = 'formatted' | 'raw'
+type InputMaskReject = { text: string; state: MaskState }
+```
+
+`MaskOptions` is `{ tokens?, maskPlaceholder? }` and `MaskState` is
+`{ raw, formatted, selection, complete }`, both from `@coreui/input-mask`.

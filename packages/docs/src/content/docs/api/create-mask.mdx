@@ -4,6 +4,9 @@ name: "createMask"
 description: "Options and instance of createMask, the DOM adapter of CoreUI Input Mask."
 ---
 
+import InputMask from '@api/InputMask.api.json'
+import InputMaskOptions from '@api/InputMaskOptions.api.json'
+
 ```ts
 createMask(element: HTMLInputElement, options: string | InputMaskOptions): InputMask
 ```
@@ -13,27 +16,10 @@ same element updates its instance and returns it.
 
 ## Options
 
-| Option | Type | Default | Description |
-| --- | --- | --- | --- |
-| `mask` | `string` | | The pattern. See [Patterns & tokens](/guides/patterns/). |
-| `maskPlaceholder` | `string` | | A guide shown in the empty slots while the user types. See [Placeholder](/guides/placeholder/). |
-| `onReject` | `(text: string, state: MaskState) => void` | | Called when the mask refuses what was typed or pasted. |
-| `onValueChange` | `(state: MaskState) => void` | | Called once for every user edit, undo or redo that changed the raw value. |
-| `tokens` | `Record<string, RegExp \| { test: RegExp, transform: (char: string) => string }>` | | Adds or replaces token characters. |
+<Api data={InputMaskOptions} />
 
 ## Instance
 
-| Member | Description |
-| --- | --- |
-| `formatted` | What the field shows. |
-| `raw` | The characters in the slots, without literals. |
-| `complete` | `true` when every slot is filled. |
-| `state` | `{ raw, formatted, selection, complete }`. |
-| `setValue(text)` | Reads formatted or unformatted text into the mask. No event. |
-| `setRaw(raw)` | Reads data only into the mask. No event. |
-| `update(options)` | Changes the pattern or options and refits the raw value. No event. |
-| `sync()` | Writes a value your code put into `input.value` back formatted. |
-| `destroy()` | Removes the mask; the field keeps its value. |
+<Api data={InputMask} />
 
-`setValue`, `setRaw`, `update`, a form reset and a value written from outside
-clear the undo history.
+A form reset and a value written from outside also clear the undo history.

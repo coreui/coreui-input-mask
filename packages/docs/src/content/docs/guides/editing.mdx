@@ -27,11 +27,13 @@ import reject from '../snippets/reject.js?raw'
 
 ## Rejected input
 
-`onReject(text, state)` is called when the mask refuses what was typed or
-pasted. Some screen readers say nothing when a character is refused, so this is
-where the page can tell the user:
+`onReject(text, state)` is called when the mask refuses a whole insertion,
+such as a typed character or a pasted text of which nothing fits. It is not
+called for a paste of which a part was accepted, for a value read as a whole,
+such as autofill, or while an IME composition is open. A rejected character is
+silent for VoiceOver in Chromium, so this is where the page can tell the user:
 
-<Example code={`<input class="form-control mb-2" id="imReject" aria-label="Code" aria-describedby="imRejectStatus">
+<Example code={`<input class="form-control mb-2" id="imReject" aria-label="Code, 6 digits" aria-describedby="imRejectStatus">
 <div id="imRejectStatus" role="status"></div>`} sandboxJs={reject} />
 
 <Code code={reject} lang="js" />

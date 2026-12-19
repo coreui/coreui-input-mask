@@ -1,0 +1,39 @@
+{
+  "name": "@coreui/angular-input-mask-docs",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "api": "coreui-docs-api",
+    "clean": "rimraf dist",
+    "dev": "astro dev --port 9007",
+    "docs-build": "astro build",
+    "preview": "astro preview --port 9007"
+  },
+  "dependencies": {
+    "@analogjs/astro-angular": "^3.2.0",
+    "@angular/animations": "^22.3.4",
+    "@angular/build": "^22.3.2",
+    "@angular/common": "^22.3.4",
+    "@angular/compiler": "^22.3.4",
+    "@angular/compiler-cli": "^22.3.4",
+    "@angular/core": "^22.3.4",
+    "@angular/forms": "^22.3.4",
+    "@angular/language-service": "^22.3.4",
+    "@angular/platform-browser": "^22.3.4",
+    "@angular/platform-server": "^22.3.4",
+    "@astrojs/mdx": "^8.2.0",
+    "@coreui/angular-input-mask": "0.0.0",
+    "@coreui/astro-docs": "^0.1.22",
+    "@coreui/coreui": "^5.10.0",
+    "@coreui/input-mask": "0.0.0",
+    "astro": "^7.5.2",
+    "rimraf": "^6.1.5",
+    "rxjs": "^7.8.2",
+    "sass": "^1.109.0",
+    "tslib": "^2.9.1"
+  },
+  "devDependencies": {
+    "@coreui/astro-docs-api-generator": "0.2.4"
+  }
+}

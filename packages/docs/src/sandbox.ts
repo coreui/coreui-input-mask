@@ -1,10 +1,12 @@
+import { version } from '../../input-mask/package.json'
+
 interface ExampleData {
   code: string
   componentName?: string
   js?: string | null
 }
 
-const MASK = '@coreui/input-mask'
+const MASK = `@coreui/input-mask@${version}`
 const CORE = '@coreui/coreui'
 
 const cdn = (pkg: string, path: string) => `https://cdn.jsdelivr.net/npm/${pkg}/${path}`
@@ -44,3 +46,5 @@ ${code}
     openFile: 'index.html'
   }
 }
+
+export const TARGETS = ['stackblitz', 'codesandbox'] as const

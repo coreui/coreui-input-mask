@@ -13,7 +13,7 @@ Change the pattern or the placeholder and type into the field.
 <Example code={`<div class="row g-3">
   <div class="col-md-6">
     <label class="form-label" for="imPlaygroundPattern">Pattern</label>
-    <input class="form-control font-monospace" id="imPlaygroundPattern" value="+48 000 000 000" spellcheck="false">
+    <input class="form-control font-monospace" id="imPlaygroundPattern" value="+48 000 000 000" spellcheck="false" aria-describedby="imPlaygroundError">
     <div class="invalid-feedback" id="imPlaygroundError"></div>
   </div>
   <div class="col-md-6">
@@ -25,11 +25,11 @@ Change the pattern or the placeholder and type into the field.
     <input class="form-control" id="imPlaygroundField" type="text">
   </div>
   <dl class="col-12 row mt-3 mb-0">
-    <dt class="col-sm-3">formatted</dt><dd class="col-sm-9"><output class="font-monospace" id="imPlaygroundFormatted"></output></dd>
-    <dt class="col-sm-3">raw</dt><dd class="col-sm-9"><output class="font-monospace" id="imPlaygroundRaw"></output></dd>
-    <dt class="col-sm-3">complete</dt><dd class="col-sm-9"><output class="font-monospace" id="imPlaygroundComplete"></output></dd>
-    <dt class="col-sm-3">selection</dt><dd class="col-sm-9"><output class="font-monospace" id="imPlaygroundSelection"></output></dd>
-    <dt class="col-sm-3">last rejected</dt><dd class="col-sm-9"><output class="font-monospace" id="imPlaygroundRejected"></output></dd>
+    <dt class="col-sm-3">formatted</dt><dd class="col-sm-9"><span class="font-monospace" id="imPlaygroundFormatted"></span></dd>
+    <dt class="col-sm-3">raw</dt><dd class="col-sm-9"><span class="font-monospace" id="imPlaygroundRaw"></span></dd>
+    <dt class="col-sm-3">complete</dt><dd class="col-sm-9"><span class="font-monospace" id="imPlaygroundComplete"></span></dd>
+    <dt class="col-sm-3">selection</dt><dd class="col-sm-9"><span class="font-monospace" id="imPlaygroundSelection"></span></dd>
+    <dt class="col-sm-3">last rejected</dt><dd class="col-sm-9"><span class="font-monospace" id="imPlaygroundRejected"></span></dd>
   </dl>
 </div>`} sandboxJs={playground} />
 

@@ -32,10 +32,14 @@ is the same file as one ES module for `<script type="module">`. See
 
 ## Size
 
-| Entry | gzip |
-| --- | --- |
-| `format` + `unformat` | 1,235 B |
-| `createMask` | 3,931 B |
-| `dist/coreui-input-mask.min.js` | 4,629 B |
+The budgets, in bytes gzip:
 
-Measured with `npm run size` in `packages/input-mask`.
+| Entry | Budget |
+| --- | --- |
+| `format` + `unformat` | 3,000 |
+| `createMask` | 6,000 |
+| `dist/coreui-input-mask.min.js` | 6,000 |
+| `dist/coreui-input-mask.esm.min.js` | 6,000 |
+
+`npm run size` in `packages/input-mask` prints the current sizes and fails when
+one is over its budget.

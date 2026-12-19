@@ -1,0 +1,77 @@
+{
+  "name": "InputMask",
+  "props": [
+    {
+      "name": "complete",
+      "type": "boolean",
+      "default": null,
+      "description": "`true` when every slot is filled.",
+      "since": null,
+      "deprecated": null
+    },
+    {
+      "name": "destroy",
+      "type": "() => void",
+      "default": null,
+      "description": "Removes the mask; the field keeps its value.",
+      "since": null,
+      "deprecated": null
+    },
+    {
+      "name": "formatted",
+      "type": "string",
+      "default": null,
+      "description": "What the field shows.",
+      "since": null,
+      "deprecated": null
+    },
+    {
+      "name": "raw",
+      "type": "string",
+      "default": null,
+      "description": "The characters in the slots, without literals.",
+      "since": null,
+      "deprecated": null
+    },
+    {
+      "name": "setRaw",
+      "type": "(raw: string) => void",
+      "default": null,
+      "description": "Reads data only into the mask. Fires no event; a changed value clears the undo history.",
+      "since": null,
+      "deprecated": null
+    },
+    {
+      "name": "setValue",
+      "type": "(text: string) => void",
+      "default": null,
+      "description": "Reads formatted or unformatted text into the mask. Fires no event; a changed value clears the undo history.",
+      "since": null,
+      "deprecated": null
+    },
+    {
+      "name": "state",
+      "type": "MaskState",
+      "default": null,
+      "description": "`{ raw, formatted, selection, complete }`.",
+      "since": null,
+      "deprecated": null
+    },
+    {
+      "name": "sync",
+      "type": "() => void",
+      "default": null,
+      "description": "Writes a value your code put into `input.value` back formatted and clears the undo history.",
+      "since": null,
+      "deprecated": null
+    },
+    {
+      "name": "update",
+      "type": "(options: string | InputMaskOptions) => void",
+      "default": null,
+      "description": "Changes the pattern or options and refits the raw value. Fires no event; a changed value clears the undo history.",
+      "since": null,
+      "deprecated": null
+    }
+  ]
+}

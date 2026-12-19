@@ -1,0 +1,81 @@
+---
+title: "Vue Input Mask Quickstart"
+name: "Quickstart"
+description: "Mask a phone field with the composable or the directive, read its raw value and react to edits."
+---
+
+import InputMaskQuickstartExample from './examples/InputMaskQuickstartExample.vue'
+import InputMaskQuickstartExampleRaw from './examples/InputMaskQuickstartExample.vue?raw'
+
+## 1. An input
+
+Any `<input>` of type `text`, `tel`, `search`, `url` or `password`, with a
+template ref:
+
+```vue
+<input ref="field" type="tel">
+```
+
+## 2. A mask
+
+```vue
+<script setup>
+import { ref } from 'vue'
+import { useInputMask } from '@coreui/vue-input-mask'
+
+const field = ref(null)
+
+useInputMask(field, { mask: '+48 000 000 000' })
+</script>
+```
+
+Or with the directive, without a ref:
+
+```vue
+<script setup>
+import { vInputMask } from '@coreui/vue-input-mask'
+</script>
+
+<template>
+  <input v-input-mask="'+48 000 000 000'" type="tel">
+</template>
+```
+
+`0` is a digit; every other character of the pattern is fixed. See
+[Patterns & tokens](/guides/patterns/).
+
+The directive works on an input, on an element around one and on a component
+with one root element. The composable also takes a component that exposes its
+input as `inputRef`, and any component through `resolveElement`. See
+[useInputMask](/api/use-input-mask/) and [vInputMask](/api/v-input-mask/).
+
+## 3. The values
+
+`onValueChange` receives the state of the field:
+
+```js
+useInputMask(field, {
+  mask: '+48 000 000 000',
+  onValueChange(state) {
+    state.formatted // '+48 123 456 789'
+    state.raw       // '123456789'
+    state.complete  // true
+  }
+})
+```
+
+`v-model` on the input holds the formatted text. See [Forms](/guides/forms/).
+
+`onValueChange` is called when the raw value changes: after an edit, and also
+for a default value, a new mask or a value written from outside, such as by
+`v-model` (see [Options](/api/use-input-mask/#options)):
+
+<Example code={InputMaskQuickstartExampleRaw} name="InputMaskQuickstartExample" componentName="Vue Input Mask">
+  <InputMaskQuickstartExample client:only="vue" />
+</Example>
+
+## 4. Remove it
+
+The mask is removed when the component unmounts, or when the effect scope that
+called `useInputMask` stops. The field keeps its value and becomes a plain
+input again. When the ref moves to another input, the mask moves with it.

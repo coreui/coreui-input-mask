@@ -184,6 +184,13 @@ const createFrom = (read: typeof readData, mask: Mask, text: string, caret?: num
   )
 }
 
+/**
+ * Reads text into a mask the way the field reads pasted text.
+ * @param mask A compiled mask.
+ * @param text Formatted text, or the characters of the slots.
+ * @param caret The caret offset in `text`; the end when omitted.
+ * @returns The state of the text.
+ */
 export function createState(mask: Mask, text = '', caret?: number): MaskState {
   const value = `${text ?? ''}`
   const isData = readData(mask, value).length === [...value].length
@@ -195,6 +202,13 @@ export function createStateFromFormatted(mask: Mask, text: string, caret?: numbe
   return createFrom(readFormatted, mask, `${text ?? ''}`, caret)
 }
 
+/**
+ * Reads a raw value into a mask.
+ * @param mask A compiled mask.
+ * @param raw The characters of the slots, without literals.
+ * @param selection The selection to keep; the end of the value when omitted.
+ * @returns The state of the raw value.
+ */
 export function createStateFromRaw(mask: Mask, raw: string, selection?: MaskSelection): MaskState {
   const chars = readData(mask, `${raw ?? ''}`)
 
@@ -226,6 +240,13 @@ const select = (
     next
 }
 
+/**
+ * Applies one edit to a state, as the field does: `insert` and `paste` with `text`, `deleteBackward`, `deleteForward`, or `select` with `start` and `end`.
+ * @param mask A compiled mask.
+ * @param state The state before the edit.
+ * @param edit `insert`, `paste`, `deleteBackward`, `deleteForward` or `select`.
+ * @returns The state after the edit; the same state when the mask refuses it.
+ */
 export function applyEdit(mask: Mask, state: MaskState, edit: Edit): MaskState {
   if (edit.type === 'select') {
     return select(mask, state, edit.start, edit.end, edit.direction ?? 'none')
@@ -273,10 +294,22 @@ export function applyEdit(mask: Mask, state: MaskState, edit: Edit): MaskState {
   return i === chars.length ? state : remove(i, i + 1, start)
 }
 
+/**
+ * Formats text with a mask, without a DOM.
+ * @param text Formatted text, or the characters of the slots.
+ * @param mask A pattern or a compiled mask.
+ * @returns The text the field would show.
+ */
 export function format(text: string, mask: Mask | string): string {
   return createState(resolveMask(mask), text).formatted
 }
 
+/**
+ * Reads the raw value of formatted text, without a DOM.
+ * @param text Formatted text.
+ * @param mask A pattern or a compiled mask.
+ * @returns The characters of the slots, without literals.
+ */
 export function unformat(text: string, mask: Mask | string): string {
   const compiled = resolveMask(mask)
 

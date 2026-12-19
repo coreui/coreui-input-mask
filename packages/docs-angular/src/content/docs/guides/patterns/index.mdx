@@ -1,0 +1,58 @@
+---
+title: "Angular Input Mask Patterns & Tokens"
+name: "Patterns & tokens"
+description: "The pattern syntax of CoreUI Input Mask for Angular and how to add your own tokens."
+---
+
+import { InputMaskPatternsTokensExample } from './examples/input-mask-patterns-tokens-example'
+import InputMaskPatternsTokensExampleRaw from './examples/input-mask-patterns-tokens-example.ts?raw'
+
+A pattern is a string. Each character is one slot: a **token**, which the user
+fills, or a **literal**, which the mask shows.
+
+| Character | Accepts |
+| --- | --- |
+| `0` | a digit, `0`–`9` |
+| `a` | a letter in any script |
+| `*` | a letter or a digit |
+| `\` | makes the next character a literal |
+| anything else | a literal |
+
+```html
+<input type="tel" cInputMask="+48 000 000 000" />
+<input cInputMask="00-000" />
+<input cInputMask="aa 0000" />
+<input cInputMask="\0 00" />
+```
+
+A phone number, a Polish postal code, two letters and four digits, and a
+literal `0` followed by two digits. In a TypeScript string the backslash is
+escaped: `'\\0 00'`.
+
+Literals appear together with the character that follows them: typing `4` into
+an empty `+48 000 000 000` gives `+48 4`. A pattern with no token, or one that
+ends in a lone `\`, throws a `TypeError`. A refused pattern on a field that has
+no mask yet leaves the field unmasked. When the pattern of a working mask
+changes to a refused one, the old mask stays until a valid pattern comes.
+
+## Custom tokens
+
+`tokens` adds or replaces token characters. Pass the pattern and its tokens as
+one object. A token is a regular expression tested against one character, or an
+object with `test` and a `transform` that runs first:
+
+<Example code={InputMaskPatternsTokensExampleRaw} lang="ts" name="InputMaskPatternsTokensExample" componentName="Angular Input Mask">
+  <InputMaskPatternsTokensExample client:visible />
+</Example>
+
+A token key is one character, and `\` cannot be one. A `transform` has to
+return one character; `ß` upper-cased to `SS` is not accepted.
+
+The directive compares `tokens` by identity and updates the mask when the
+object changes, so keep it in a field of the component, as above.
+
+## One character, one slot
+
+A token holds one Unicode code point. Characters built from several, such as a
+letter with a combining mark or most emoji sequences, are offered one code
+point at a time.

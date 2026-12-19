@@ -1,0 +1,49 @@
+---
+title: "React Input Mask Forms"
+name: "Forms"
+description: "Submit, reset and read a masked field in a React form."
+---
+
+import { InputMaskFormExample } from './examples/InputMaskFormExample'
+import InputMaskFormExampleRaw from './examples/InputMaskFormExample.tsx?raw'
+
+A masked field submits what it shows, the formatted text. Keep that text in
+state, as with any controlled input, and take the raw value from
+`onValueChange`:
+
+<Example code={InputMaskFormExampleRaw} name="InputMaskFormExample" componentName="React Input Mask">
+  <InputMaskFormExample client:only="react" />
+</Example>
+
+## Controlled input
+
+- `onChange` receives the formatted text after every accepted edit. A rejected
+  character does not call it.
+- A value that is not formatted, as a default or set later, is formatted in the
+  field and reported through `onChange`. `onValueChange` reports its raw value,
+  and does the same after a new mask.
+- Do not derive `value` from the raw value (`value={format(raw, mask)}`):
+  React would write the old text back while an IME composition is in progress.
+
+## Reset
+
+Set the text back in `onReset`, as the example does. The mask formats the new
+value, `onValueChange` reports its raw value and the undo history is cleared.
+An uncontrolled field (`defaultValue`) gets its default value back from the
+form reset, and the mask formats it again.
+
+## Values written by your code
+
+```tsx
+setText('+48 123 456 789') // formatted text
+setText('123456789')       // unformatted text
+```
+
+The mask formats the text after the render, `onChange` receives the formatted
+text and `onValueChange` the raw value.
+
+## Validation
+
+`complete` in the state passed to `onValueChange` is `true` when every slot is
+filled. The mask sets no validity of its own: check `complete` before you use
+the value, as the example does on submit.

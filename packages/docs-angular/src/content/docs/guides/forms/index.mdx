@@ -1,0 +1,129 @@
+---
+title: "Angular Input Mask Forms"
+name: "Forms"
+description: "Use a masked input with Reactive Forms, ngModel and Signal Forms, and validate it."
+---
+
+import { InputMaskFormsExample } from './examples/input-mask-forms-example'
+import InputMaskFormsExampleRaw from './examples/input-mask-forms-example.ts?raw'
+
+The directive is the `ControlValueAccessor` of the input, so Reactive Forms,
+`ngModel` and Signal Forms write to the mask and read from it, not from the
+field. By default the control holds the raw value:
+
+<Example code={InputMaskFormsExampleRaw} lang="ts" name="InputMaskFormsExample" componentName="Angular Input Mask">
+  <InputMaskFormsExample client:visible />
+</Example>
+
+## What the control holds
+
+With `cInputMaskModel="raw"`, the default, the control holds the characters
+the user typed into the slots of the mask: for `+48 000 000 000` nine digits,
+without the prefix and the spaces. A value written to the control is read the
+same way, so a stored `+48 123 456 789` would be read as the digits
+`481234567`: for stored formatted values use `"formatted"`.
+
+With `cInputMaskModel="formatted"` the control holds the text of the field,
+`+48 123 456 789`, and a written value may be formatted text or bare
+characters. When the fixed characters of a mask are characters its slots
+accept (`0400`), a partial formatted value such as `142` is read as bare
+characters.
+
+```html
+<input type="tel" cInputMask="+48 000 000 000" cInputMaskModel="formatted" [formControl]="phone" />
+```
+
+## ngModel
+
+```ts
+import { Component, signal } from '@angular/core'
+import { FormsModule } from '@angular/forms'
+import { InputMaskDirective } from '@coreui/angular-input-mask'
+
+@Component({
+  imports: [FormsModule, InputMaskDirective],
+  template: `<input type="tel" cInputMask="+48 000 000 000" [(ngModel)]="phone" />`
+})
+export class PhoneField {
+  readonly phone = signal('')
+}
+```
+
+## Signal Forms
+
+`[formField]` uses the directive as its accessor:
+
+```ts
+import { Component, signal } from '@angular/core'
+import { FormField, form } from '@angular/forms/signals'
+import { InputMaskDirective } from '@coreui/angular-input-mask'
+
+@Component({
+  imports: [FormField, InputMaskDirective],
+  template: `<input type="tel" cInputMask="+48 000 000 000" [formField]="fields.phone" />`
+})
+export class PhoneField {
+  readonly data = signal({ phone: '' })
+  readonly fields = form(this.data)
+}
+```
+
+Angular puts the `maxLength` and `minLength` rules of a schema on the field as
+native properties, where they count the displayed text. With the raw model,
+write the length rule with `validate`, or the browser stops the typing at that
+many characters of the formatted text: `maxLength(path.phone, 9)` ends the
+field at `+48 123 4`.
+
+## Reset
+
+`reset()` of the control or of the form writes its value as any other write
+does, and the undo history is cleared. A native reset button leaves the field
+and the control as Angular leaves them for a plain input.
+
+## Values written by your code
+
+A value the control writes is shown formatted and the form stays pristine,
+also with `ngModel`. `null` and `undefined` give an empty field, a number its
+digits.
+
+The control keeps what was written, also when it does not fit the mask, until
+the user edits the field or the mask changes. Changing the mask of a field that
+holds a value sends the control the new value, the way an edit does: the
+control becomes dirty, and with `updateOn: 'blur'` the value waits for the
+blur.
+
+On an input with no forms directive, a value bound with `[value]` is shown
+formatted, also when the binding changes.
+
+## Validation
+
+The directive does not validate. `inputMaskValidator` makes a Reactive Forms
+control invalid while it holds a value that does not fill the mask:
+
+```ts
+import { Component } from '@angular/core'
+import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms'
+import { InputMaskDirective, inputMaskValidator } from '@coreui/angular-input-mask'
+
+@Component({
+  imports: [InputMaskDirective, ReactiveFormsModule],
+  template: `<input type="tel" cInputMask="+48 000 000 000" [formControl]="phone" />`
+})
+export class PhoneField {
+  readonly phone = new FormControl('', {
+    validators: [Validators.required, inputMaskValidator('+48 000 000 000')]
+  })
+}
+```
+
+- An empty value passes, so add `Validators.required` for a required field.
+- The error is `{ inputMask: { mask, value } }`: the pattern and the value as
+  text.
+- Pass `'formatted'` as the second argument when the control holds the
+  formatted text, and the same options object as the directive when the mask
+  has tokens.
+- The validator keeps the mask it was created with: when the mask of the field
+  changes, set a new validator and call `updateValueAndValidity()`.
+
+Without a form control, `complete()` of the directive tells whether every slot
+is filled. See [inputMaskValidator](/api/input-mask-validator/).

@@ -4,21 +4,26 @@ name: "Accessibility"
 description: "What CoreUI Input Mask does for assistive technology and what has been measured."
 ---
 
-The mask adds no element, no role and no ARIA attribute. The input keeps its
-own label, description and validity, so label it as any other field.
+The mask adds no element, no role and no ARIA attribute, and it announces
+nothing itself. The input keeps its own label, description and validity, so
+label it as any other field.
 
-- **Formats in the value.** The field holds the formatted text, so a screen
-  reader reads what the user sees.
-- **Rejected characters.** Some screen readers say nothing when a character is
-  refused. Use `onReject` to say so in a live region; see
+- **Typing without the placeholder** reads as in a plain field until the
+  library rewrites the value: the character that brings a separator, a
+  rejected character, Backspace over a separator.
+- **Typing with the placeholder** reads differently from a plain field on every
+  key. Safari reads the whole value with the guide after each key. Chromium
+  reads "selection replaced" plus the character, and after Backspace names the
+  guide character that came back instead of the removed one. The placeholder is
+  off by default for this reason.
+- **Rejected characters.** A rejected character is silent for VoiceOver in
+  Chromium. Use `onReject` to say so in a live region; see
   [Editing](/guides/editing/#rejected-input).
-- **Placeholder.** With VoiceOver the guide makes typing noisier: Safari reads
-  the whole value with the guide after every key, Chromium announces each
-  character as a replaced selection. It is off by default.
 - **Format hints.** A pattern is not a description. Tell users what to type in
   the label or in a description linked with `aria-describedby`.
 
 ## Measured
 
-VoiceOver on macOS, in Chromium and Safari, once, with and without the
-placeholder. Not measured: VoiceOver on iOS, TalkBack, NVDA, JAWS, Narrator.
+VoiceOver on macOS 14, in Chromium 161 and Safari 17.6, once, with and without
+the placeholder. Not measured: how the guide characters are pronounced,
+NVDA, JAWS, TalkBack, iOS.

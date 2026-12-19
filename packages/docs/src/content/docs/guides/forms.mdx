@@ -13,7 +13,7 @@ from the mask:
 
 <Example code={`<form id="imForm">
   <label class="form-label" for="imFormPhone">Phone</label>
-  <input class="form-control mb-2" id="imFormPhone" name="phone" type="tel" data-coreui-input-mask="+48 000 000 000" required>
+  <input class="form-control mb-2" id="imFormPhone" name="phone" type="tel" data-coreui-input-mask="+48 000 000 000" required aria-describedby="imFormResult">
   <button class="btn btn-primary" type="submit">Send</button>
   <button class="btn btn-secondary" type="reset">Reset</button>
   <output class="d-block mt-2" id="imFormResult"></output>

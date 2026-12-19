@@ -1,0 +1,29 @@
+{
+  "name": "InputMaskSignals",
+  "props": [
+    {
+      "name": "complete",
+      "type": "Signal<boolean>",
+      "default": null,
+      "description": "`true` when every slot is filled; `false` while the field has no mask.",
+      "since": null,
+      "deprecated": null
+    },
+    {
+      "name": "formatted",
+      "type": "Signal<string>",
+      "default": null,
+      "description": "What the field shows; empty while the field has no mask.",
+      "since": null,
+      "deprecated": null
+    },
+    {
+      "name": "raw",
+      "type": "Signal<string>",
+      "default": null,
+      "description": "The characters in the slots, without literals; empty while the field has no mask.",
+      "since": null,
+      "deprecated": null
+    }
+  ]
+}

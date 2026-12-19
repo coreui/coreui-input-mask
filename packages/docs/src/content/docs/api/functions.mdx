@@ -4,6 +4,9 @@ name: "Functions"
 description: "The pure functions of CoreUI Input Mask and the helpers of the declarative build."
 ---
 
+import DeclarativeFunctions from '@api/DeclarativeFunctions.api.json'
+import Functions from '@api/Functions.api.json'
+
 ## Without a DOM
 
 ```js
@@ -13,22 +16,16 @@ format('123456789', '+48 000 000 000')         // '+48 123 456 789'
 unformat('+48 123 456 789', '+48 000 000 000') // '123456789'
 ```
 
-| Function | Returns |
-| --- | --- |
-| `format(text, mask)` | The formatted text for formatted or unformatted input. |
-| `unformat(text, mask)` | The raw value of formatted text. |
-| `compileMask(pattern, options?)` | A compiled mask for the functions below; throws a `TypeError` for an invalid pattern. |
-| `createState(mask, text?)` | The state of text read as the field would read pasted text. |
-| `createStateFromRaw(mask, raw, selection?)` | The state of a raw value. |
-| `applyEdit(mask, state, edit)` | The next state after `insert`, `paste`, `deleteBackward`, `deleteForward` or `select`. |
+<Api data={Functions} />
 
-`mask` is a pattern string or a compiled mask.
+`format` and `unformat` take a pattern or a compiled mask; `createState`,
+`createStateFromRaw` and `applyEdit` take the result of `compileMask`. `applyEdit` takes one edit:
+`{ type: 'insert', text: '1' }`, `{ type: 'paste', text }`,
+`{ type: 'deleteBackward' }`, `{ type: 'deleteForward' }` or
+`{ type: 'select', start, end }` with an optional `direction`.
 
 ## Declarative build
 
-| Function | Returns |
-| --- | --- |
-| `initInputMasks(root?)` | Masks every input with `data-coreui-input-mask` under `root` (default `document`) and returns the instances. |
-| `getInputMask(element)` | The instance of a field, or `undefined`. |
+<Api data={DeclarativeFunctions} />
 
 See [Data attributes](/guides/data-attributes/).

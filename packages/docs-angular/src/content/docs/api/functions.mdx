@@ -1,0 +1,27 @@
+---
+title: "Angular Input Mask Functions"
+name: "Functions"
+description: "The pure functions of CoreUI Input Mask, for formatting without a field."
+---
+
+import Functions from '@api/Functions.api.json'
+
+## Without a DOM
+
+```ts
+import { format, unformat } from '@coreui/input-mask'
+
+format('123456789', '+48 000 000 000')         // '+48 123 456 789'
+unformat('+48 123 456 789', '+48 000 000 000') // '123456789'
+```
+
+<Api data={Functions} />
+
+`format` and `unformat` take a pattern or a compiled mask; `createState`,
+`createStateFromRaw` and `applyEdit` take the result of `compileMask`. `applyEdit` takes one edit:
+`{ type: 'insert', text: '1' }`, `{ type: 'paste', text }`,
+`{ type: 'deleteBackward' }`, `{ type: 'deleteForward' }` or
+`{ type: 'select', start, end }` with an optional `direction`.
+
+The functions come from `@coreui/input-mask`, which
+`@coreui/angular-input-mask` depends on.
