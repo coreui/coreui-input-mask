@@ -1,0 +1,41 @@
+---
+title: "Input Mask Installation"
+name: "Installation"
+description: "Install CoreUI Input Mask from npm or load it from a CDN with one script tag."
+---
+
+## npm
+
+```sh
+npm install @coreui/input-mask
+```
+
+```js
+import { createMask } from '@coreui/input-mask'
+```
+
+The package is ES modules only and has no dependencies. Importing it touches
+neither `window` nor `document`, so the same import works in server code.
+
+## Script tag
+
+One file masks every input with a `data-coreui-input-mask` attribute once the
+document is parsed, and adds the global `CoreUIInputMask`:
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/@coreui/input-mask@VERSION/dist/coreui-input-mask.min.js"></script>
+```
+
+Replace `VERSION` with the release you use. `dist/coreui-input-mask.esm.min.js`
+is the same file as one ES module for `<script type="module">`. See
+[Data attributes](/guides/data-attributes/).
+
+## Size
+
+| Entry | gzip |
+| --- | --- |
+| `format` + `unformat` | 1,235 B |
+| `createMask` | 3,931 B |
+| `dist/coreui-input-mask.min.js` | 4,629 B |
+
+Measured with `npm run size` in `packages/input-mask`.

@@ -1,0 +1,34 @@
+---
+title: "Input Mask Functions"
+name: "Functions"
+description: "The pure functions of CoreUI Input Mask and the helpers of the declarative build."
+---
+
+## Without a DOM
+
+```js
+import { format, unformat } from '@coreui/input-mask'
+
+format('123456789', '+48 000 000 000')         // '+48 123 456 789'
+unformat('+48 123 456 789', '+48 000 000 000') // '123456789'
+```
+
+| Function | Returns |
+| --- | --- |
+| `format(text, mask)` | The formatted text for formatted or unformatted input. |
+| `unformat(text, mask)` | The raw value of formatted text. |
+| `compileMask(pattern, options?)` | A compiled mask for the functions below; throws a `TypeError` for an invalid pattern. |
+| `createState(mask, text?)` | The state of text read as the field would read pasted text. |
+| `createStateFromRaw(mask, raw, selection?)` | The state of a raw value. |
+| `applyEdit(mask, state, edit)` | The next state after `insert`, `paste`, `deleteBackward`, `deleteForward` or `select`. |
+
+`mask` is a pattern string or a compiled mask.
+
+## Declarative build
+
+| Function | Returns |
+| --- | --- |
+| `initInputMasks(root?)` | Masks every input with `data-coreui-input-mask` under `root` (default `document`) and returns the instances. |
+| `getInputMask(element)` | The instance of a field, or `undefined`. |
+
+See [Data attributes](/guides/data-attributes/).

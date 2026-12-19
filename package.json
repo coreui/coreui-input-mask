@@ -13,7 +13,9 @@
     "build": "npm run build --workspaces --if-present",
     "lint": "eslint .",
     "size": "npm run size --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present"
+    "test": "npm run test --workspaces --if-present",
+    "docs:build": "npm run docs-build --workspace @coreui/input-mask-docs",
+    "docs:dev": "npm run dev --workspace @coreui/input-mask-docs"
   },
   "repository": {
     "type": "git",

@@ -1,0 +1,50 @@
+---
+title: "Input Mask Patterns & Tokens"
+name: "Patterns & tokens"
+description: "The pattern syntax of CoreUI Input Mask and how to add your own tokens."
+js:
+  - /vendor/coreui-input-mask.min.js
+---
+
+import tokens from '../snippets/patterns-tokens.js?raw'
+
+A pattern is a string. Each character is one slot: a **token**, which the user
+fills, or a **literal**, which the mask shows.
+
+| Character | Accepts |
+| --- | --- |
+| `0` | a digit, `0`–`9` |
+| `a` | a letter in any script |
+| `*` | a letter or a digit |
+| `\` | makes the next character a literal |
+| anything else | a literal |
+
+```js
+createMask(input, '+48 000 000 000') // phone
+createMask(input, '00-000')          // Polish postal code
+createMask(input, 'aa 0000')         // two letters, four digits
+createMask(input, '\\0 00')          // a literal 0, then two digits
+```
+
+Literals appear together with the character that follows them: typing `4` into
+an empty `+48 000 000 000` gives `+48 4`. A pattern with no token, or one that
+ends in a lone `\`, throws a `TypeError`.
+
+## Custom tokens
+
+`tokens` adds or replaces token characters. A token is a regular expression
+tested against one character, or an object with `test` and a `transform` that
+runs first:
+
+<Example code={`<input class="form-control" id="imColor" aria-label="Color">`} sandboxJs={tokens} />
+
+<Code code={tokens} lang="js" />
+
+A token key is one character, and `\` cannot be one. A `transform` has to
+return one character; `ß` upper-cased to `SS` is not accepted.
+
+## One character, one slot
+
+A token holds one Unicode code point. Characters built from several, such as a
+letter with a combining mark or most emoji sequences, are offered one code
+point at a time.

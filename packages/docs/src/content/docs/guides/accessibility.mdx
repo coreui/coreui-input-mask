@@ -1,0 +1,24 @@
+---
+title: "Input Mask Accessibility"
+name: "Accessibility"
+description: "What CoreUI Input Mask does for assistive technology and what has been measured."
+---
+
+The mask adds no element, no role and no ARIA attribute. The input keeps its
+own label, description and validity, so label it as any other field.
+
+- **Formats in the value.** The field holds the formatted text, so a screen
+  reader reads what the user sees.
+- **Rejected characters.** Some screen readers say nothing when a character is
+  refused. Use `onReject` to say so in a live region; see
+  [Editing](/guides/editing/#rejected-input).
+- **Placeholder.** With VoiceOver the guide makes typing noisier: Safari reads
+  the whole value with the guide after every key, Chromium announces each
+  character as a replaced selection. It is off by default.
+- **Format hints.** A pattern is not a description. Tell users what to type in
+  the label or in a description linked with `aria-describedby`.
+
+## Measured
+
+VoiceOver on macOS, in Chromium and Safari, once, with and without the
+placeholder. Not measured: VoiceOver on iOS, TalkBack, NVDA, JAWS, Narrator.

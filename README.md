@@ -45,7 +45,7 @@ format('123456789', '+48 000 000 000')       // '+48 123 456 789'
 unformat('+48 123 456 789', '+48 000 000 000') // '123456789'
 ```
 
-## Without JavaScript of your own
+## Data attributes
 
 Put the pattern in an attribute and load one file:
 

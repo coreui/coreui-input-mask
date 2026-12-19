@@ -1,0 +1,32 @@
+---
+title: "Input Mask Placeholder"
+name: "Placeholder"
+description: "Show the rest of the mask while the user types."
+js:
+  - /vendor/coreui-input-mask.min.js
+---
+
+Off by default. With `maskPlaceholder`, the rest of the mask stays visible
+while the user types:
+
+<Example code={`<input class="form-control mb-2" data-coreui-input-mask="00/00/0000" data-coreui-input-mask-placeholder="_" aria-label="Date, underscore guide">
+<input class="form-control" data-coreui-input-mask="00/00/0000" data-coreui-input-mask-placeholder="dd/mm/yyyy" aria-label="Date, letter guide">`} />
+
+```js
+createMask(input, { mask: '00/00/0000', maskPlaceholder: '_' })          // 12/3_/____
+createMask(input, { mask: '00/00/0000', maskPlaceholder: 'dd/mm/yyyy' }) // 12/3m/yyyy
+```
+
+- The field stays empty until the first character, so `required` keeps
+  working. Use the native `placeholder` attribute for the empty field.
+- A placeholder of one character fills every slot; a longer one has to be as
+  long as the pattern.
+- A placeholder character must not be one the mask accepts (`0` for digits).
+- A partly filled field holds the guide in its value. Check `complete` before
+  you use it.
+
+## Screen readers
+
+With VoiceOver the guide makes typing noisier: Safari reads the whole value
+with the guide after every key, Chromium announces each character as a
+replaced selection. Leave it off where that matters.

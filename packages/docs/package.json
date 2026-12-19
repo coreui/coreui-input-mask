@@ -1,0 +1,24 @@
+{
+  "name": "@coreui/input-mask-docs",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "clean": "rimraf dist",
+    "dev": "npm-run-all sync-vendor dev-astro",
+    "dev-astro": "astro dev --port 9003",
+    "docs-build": "npm-run-all sync-vendor build-astro",
+    "build-astro": "astro build",
+    "preview": "astro preview --port 9003",
+    "sync-vendor": "node scripts/sync-vendor.mjs"
+  },
+  "dependencies": {
+    "@astrojs/mdx": "^8.2.0",
+    "@coreui/astro-docs": "^0.1.22",
+    "@coreui/coreui": "^5.10.0",
+    "astro": "^7.5.2",
+    "npm-run-all": "^4.1.5",
+    "rimraf": "^6.0.1",
+    "sass": "^1.108.2"
+  }
+}

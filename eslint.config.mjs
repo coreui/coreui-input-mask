@@ -218,6 +218,12 @@ export default [
     }
   },
   {
+    files: ['packages/docs/src/content/docs/snippets/**/*.js'],
+    languageOptions: {
+      globals: { CoreUIInputMask: 'readonly' }
+    }
+  },
+  {
     files: ['packages/input-mask/src/browser.ts', 'packages/input-mask/tests/types/consumer.ts'],
     rules: {
       'import/no-unassigned-import': ['error', { allow: ['**/auto.ts', '@coreui/input-mask/auto'] }]
