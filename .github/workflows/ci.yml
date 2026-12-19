@@ -53,7 +53,7 @@ jobs:
           cache: npm
       - name: Install with React 18
         run: |
-          npm pkg set overrides.react=18.3.1 overrides.react-dom=18.3.1
+          npm pkg set overrides.react=18.3.1 overrides.react-dom=18.3.1 'overrides.@types/react=^18.3.27' 'overrides.@types/react-dom=^18.3.7'
           npm pkg set devDependencies.react=18.3.1 devDependencies.react-dom=18.3.1 'devDependencies.@types/react=^18.3.27' 'devDependencies.@types/react-dom=^18.3.7' --workspace @coreui/react-input-mask
           rm package-lock.json
           npm install --no-audit --no-fund

@@ -96,7 +96,7 @@ export default [
       'import/no-unresolved': [
         'error',
         {
-          ignore: ['^@coreui/input-mask(/auto)?$', '^typescript-eslint$', '^vitest/config$', '^@vitest/']
+          ignore: ['^@coreui/input-mask(/auto)?$', '^@coreui/react-input-mask$', '^typescript-eslint$', '^vitest/config$', '^@vitest/']
         }
       ],
       'import/no-useless-path-segments': 'error',
