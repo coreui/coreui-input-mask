@@ -21,7 +21,9 @@ import {
 } from '@angular/forms'
 import { FormField, form, maxLength } from '@angular/forms/signals'
 import { FormControlDirective } from '@coreui/angular'
-import { type MaskKind, type MaskState, listMask } from '@coreui/input-mask'
+import {
+ type MaskKind, type MaskState, listMask, numberMask
+} from '@coreui/input-mask'
 import {
  afterEach, describe, expect, it
 } from 'vitest'
@@ -159,6 +161,16 @@ describe.each([
     await type(field, '123456789012')
 
     expect([field.value, component.control.value]).toEqual(['12.345.678/9012', '12.345.678/9012'])
+  })
+
+  it('K7 M23 takes a number kind in cInputMask and gives the control the regrouped text', async () => {
+    const { component, field, fixture: created } = await mount(Reactive, [detection])
+
+    component.mask.set(numberMask({ maximumFractionDigits: 2 }))
+    created.detectChanges()
+    await type(field, '12345,6')
+
+    expect([field.value, component.control.value]).toEqual(['12,345.6', '12,345.6'])
   })
 
   it('N4 gives the control the formatted text on each edit and nothing for a rejected one', async () => {
