@@ -17,8 +17,10 @@ unformat('+48 123 456 789', '+48 000 000 000') // '123456789'
 
 <Api data={Functions} />
 
-`format` and `unformat` take a pattern or a compiled mask; `createState`,
-`createStateFromRaw` and `applyEdit` take the result of `compileMask`. `applyEdit` takes one edit:
+`format` and `unformat` take a pattern, a compiled mask or a mask made by
+`listMask` or `regexpMask`; `createState`, `createStateFromRaw` and `applyEdit`
+take the result of `compileMask` or such a mask. See
+[Lists & regular expressions](/guides/lists/). `applyEdit` takes one edit:
 `{ type: 'insert', text: '1' }`, `{ type: 'paste', text }`,
 `{ type: 'deleteBackward' }`, `{ type: 'deleteForward' }` or
 `{ type: 'select', start, end }` with an optional `direction`.

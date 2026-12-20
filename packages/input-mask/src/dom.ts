@@ -1,3 +1,4 @@
+import { type MaskKind, isKind } from './kind.ts'
 import { type Mask, type MaskOptions, compileMask } from './mask.ts'
 import {
   type MaskSelection,
@@ -11,9 +12,9 @@ import {
 
 export type InputMaskOptions = MaskOptions & {
   /**
-   * The pattern: `0` a digit, `a` a letter, `*` a letter or a digit, `\` makes the next character a literal, anything else is a literal.
+   * The pattern: `0` a digit, `a` a letter, `*` a letter or a digit, `\` makes the next character a literal, anything else is a literal. Or a kind made by `listMask` or `regexpMask`, which takes its own `tokens` and `maskPlaceholder`.
    */
-  mask: string
+  mask: string | MaskKind
   /**
    * Called once for every user edit, undo or redo that changed the raw value.
    */
@@ -50,9 +51,9 @@ export type InputMask = {
    */
   setRaw(raw: string): void
   /**
-   * Changes the pattern or options and refits the raw value. Fires no event; a changed value clears the undo history.
+   * Changes the mask or options and refits the raw value. Fires no event; a changed value or a changed mask clears the undo history.
    */
-  update(options: string | InputMaskOptions): void
+  update(options: string | MaskKind | InputMaskOptions): void
   /**
    * Writes a value your code put into `input.value` back formatted and clears the undo history.
    */
@@ -136,13 +137,13 @@ const removedRange = (previous: string, value: string, caret: number) => {
 /**
  * Adds a mask to an input of type `text`, `tel`, `search`, `url` or `password`. Called again on the same input, it updates that instance.
  * @param element The input.
- * @param options A pattern, or the pattern with options.
+ * @param options A pattern, a kind made by `listMask` or `regexpMask`, or either with options.
  * @returns The instance of the field.
  * @throws {TypeError} For an input of another type, or an invalid pattern or placeholder.
  */
 export function createMask(
   element: HTMLInputElement,
-  options: string | InputMaskOptions
+  options: string | MaskKind | InputMaskOptions
 ): InputMask {
   const existing = instances.get(element)
 
@@ -157,7 +158,7 @@ export function createMask(
   }
 
   const setValue = nativeSetter(element)
-  let mask: Mask
+  let mask: Mask | MaskKind
   let onValueChange: InputMaskOptions['onValueChange']
   let onReject: InputMaskOptions['onReject']
   let rejected = ''
@@ -174,12 +175,22 @@ export function createMask(
   let writes = 0
   const queue: Array<{ write: boolean; run: () => void }> = []
 
-  const merge = (next: string | InputMaskOptions): InputMaskOptions => ({
-    ...config,
-    ...(typeof next === 'string' ? { mask: next } : next)
-  })
+  const merge = (next: string | MaskKind | InputMaskOptions): InputMaskOptions => {
+    const bare = typeof next === 'string' || (typeof next === 'object' && next !== null && 'version' in next)
+    const given = (bare ? { mask: next } : next) as InputMaskOptions
+    const merged = { ...config, ...given }
 
-  const configure = (next: string | InputMaskOptions) => {
+    return isKind(merged.mask) ?
+      { ...merged, tokens: given.tokens, maskPlaceholder: given.maskPlaceholder } :
+      merged
+  }
+
+  const changes = (merged: InputMaskOptions) =>
+    merged.mask !== config?.mask ||
+    merged.tokens !== config?.tokens ||
+    merged.maskPlaceholder !== config?.maskPlaceholder
+
+  const configure = (next: string | MaskKind | InputMaskOptions) => {
     const merged = merge(next)
 
     mask = compileMask(merged.mask, merged)
@@ -336,7 +347,7 @@ export function createMask(
 
     return foreign !== undefined || base.raw === '' ?
       createState(mask, value, caret) :
-      createStateFromFormatted(mask, value, caret)
+      createStateFromFormatted(mask, value, caret, base)
   }
 
   const announce = (inputType: string) => {
@@ -572,6 +583,7 @@ export function createMask(
       compileMask(merged.mask, merged)
       settled(false, () => {
         const { raw } = current()
+        const changed = changes(merge(next))
 
         configure(next)
 
@@ -579,6 +591,10 @@ export function createMask(
 
         silent(fitted)
         state = { ...state, complete: fitted.complete }
+
+        if (changed) {
+          clearHistory()
+        }
       })
     },
     sync() {

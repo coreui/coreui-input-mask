@@ -11,7 +11,7 @@ const REACT = 'packages/react-input-mask/src/index.ts'
 const VUE = 'packages/vue-input-mask/src/index.ts'
 const ANGULAR = 'packages/angular-input-mask/src/index.ts'
 
-const FUNCTIONS = ['format', 'unformat', 'compileMask', 'createState', 'createStateFromRaw', 'applyEdit']
+const FUNCTIONS = ['format', 'unformat', 'compileMask', 'listMask', 'regexpMask', 'createState', 'createStateFromRaw', 'applyEdit']
 const DECLARATIVE = ['initInputMasks', 'getInputMask']
 
 export const TARGETS = [

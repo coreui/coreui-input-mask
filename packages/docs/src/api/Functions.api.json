@@ -3,7 +3,7 @@
   "props": [
     {
       "name": "format",
-      "type": "(text: string, mask: string | Mask) => string",
+      "type": "(text: string, mask: string | MaskKind | Mask) => string",
       "default": null,
       "description": "Formats text with a mask, without a DOM.",
       "since": null,
@@ -11,7 +11,7 @@
     },
     {
       "name": "unformat",
-      "type": "(text: string, mask: string | Mask) => string",
+      "type": "(text: string, mask: string | MaskKind | Mask) => string",
       "default": null,
       "description": "Reads the raw value of formatted text, without a DOM.",
       "since": null,
@@ -21,13 +21,29 @@
       "name": "compileMask",
       "type": "(pattern: string, options?: MaskOptions) => Mask",
       "default": null,
-      "description": "Compiles a pattern once for the functions that take a mask.",
+      "description": "Compiles a pattern once for the functions that take a mask. A kind made by `listMask` or `regexpMask` is checked and returned as it is.",
+      "since": null,
+      "deprecated": null
+    },
+    {
+      "name": "listMask",
+      "type": "(patterns: readonly string[], options?: MaskOptions) => MaskKind",
+      "default": null,
+      "description": "Masks a field with the first of several fixed patterns that holds what was typed.",
+      "since": null,
+      "deprecated": null
+    },
+    {
+      "name": "regexpMask",
+      "type": "(options: RegExpMaskOptions) => MaskKind",
+      "default": null,
+      "description": "Masks a field with a regular expression for the whole value: what may be typed, and what is complete.",
       "since": null,
       "deprecated": null
     },
     {
       "name": "createState",
-      "type": "(mask: Mask, text?: string, caret?: number) => MaskState",
+      "type": "(mask: MaskKind | Mask, text?: string, caret?: number) => MaskState",
       "default": null,
       "description": "Reads text into a mask the way the field reads pasted text.",
       "since": null,
@@ -35,7 +51,7 @@
     },
     {
       "name": "createStateFromRaw",
-      "type": "(mask: Mask, raw: string, selection?: MaskSelection) => MaskState",
+      "type": "(mask: MaskKind | Mask, raw: string, selection?: MaskSelection) => MaskState",
       "default": null,
       "description": "Reads a raw value into a mask.",
       "since": null,
@@ -43,7 +59,7 @@
     },
     {
       "name": "applyEdit",
-      "type": "(mask: Mask, state: MaskState, edit: Edit) => MaskState",
+      "type": "(mask: MaskKind | Mask, state: MaskState, edit: Edit) => MaskState",
       "default": null,
       "description": "Applies one edit to a state, as the field does: `insert` and `paste` with `text`, `deleteBackward`, `deleteForward`, or `select` with `start` and `end`.",
       "since": null,

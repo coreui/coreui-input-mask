@@ -22,8 +22,10 @@ made in them cannot interrupt React's own handling of that event.
 ## Options that change
 
 `mask`, `tokens` and `maskPlaceholder` are compared by identity after each
-render. A change updates the mask and refits the raw value to it. Keep a
-`tokens` object outside the component or in `useMemo`:
+render. A change updates the mask, refits the raw value to it and clears the
+undo history, so a `tokens` object or a mask from `listMask` or `regexpMask`
+written inline makes undo stop working. Keep them outside the component or in
+`useMemo`:
 
 ```tsx
 const tokens = { X: /[0-9a-f]/i }

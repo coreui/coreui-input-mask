@@ -16,6 +16,15 @@ validity, so label it as any other field.
   reads "selection replaced" plus the character, and after Backspace names the
   guide character that came back instead of the removed one. The placeholder is
   off by default for this reason.
+- **Lists of patterns.** When a typed or removed character changes the
+  pattern, the library rewrites the whole value and the separators move, and
+  nothing says that the format changed. With the CPF/CNPJ list, the twelfth
+  digit reads as `.345.678/9012` in Chromium, the value from the first changed
+  character, and as `2`, `9012` in Safari; Backspace back to the CPF reads the
+  changed part in Chromium and the whole value in Safari. Name the formats in
+  the label; see [Lists & regular expressions](/guides/lists/).
+- **Regular expressions.** A dropped character is silent in Chromium; Safari
+  reads the typed character and the value.
 - **Rejected characters.** A rejected character is silent for VoiceOver in
   Chromium. Use `onReject` to say so in a live region; see
   [Editing](/guides/editing/#rejected-input).
@@ -25,6 +34,7 @@ validity, so label it as any other field.
 ## Measured
 
 VoiceOver on macOS 14, in Chromium 161 and Safari 17.6, once, with and without
-the placeholder, recorded for the engine, `@coreui/input-mask`, which the hook
+the placeholder, and once for a list of patterns and a regular expression
+(typing and Backspace, no paste), recorded for the engine, `@coreui/input-mask`, which the hook
 uses. Not measured: how the guide characters are pronounced, NVDA, JAWS,
 TalkBack, iOS.

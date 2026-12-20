@@ -5,8 +5,9 @@ behavior to an `<input>` you already have: no wrapper component, no extra DOM,
 no CSS, no dependencies.
 
 > Work in progress: not published to npm yet. The first release covers fixed
-> patterns, with a React hook, a Vue composable and directive and an Angular
-> directive. Numbers, dates and dynamic masks come later.
+> patterns, a list of patterns and a regular expression for the whole value,
+> with a React hook, a Vue composable and directive and an Angular directive.
+> Numbers and dates come later.
 
 ## Usage
 

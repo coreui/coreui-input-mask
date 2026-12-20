@@ -3,9 +3,9 @@
   "props": [
     {
       "name": "cInputMask",
-      "type": "string | InputMaskConfig | null",
+      "type": "string | MaskKind | InputMaskConfig | null",
       "default": null,
-      "description": "The pattern, or the pattern with `tokens` and `maskPlaceholder`. An empty value removes the mask.",
+      "description": "The pattern, a kind made by `listMask` or `regexpMask`, or either with options (`tokens` and `maskPlaceholder` for a pattern only). An empty value removes the mask.",
       "since": null,
       "deprecated": null
     },

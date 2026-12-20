@@ -17,14 +17,16 @@ const phone = new FormControl('', {
 
 <Api data={InputMaskValidator} />
 
-- `config` is what `cInputMask` takes. Without a pattern every value passes; a
+- `config` is what `cInputMask` takes: a pattern, a mask made by `listMask` or
+  `regexpMask`, or either with options. Without a mask every value passes; a
   pattern or a placeholder the mask refuses throws a `TypeError` when the
   validator is created.
 - `model` is what `cInputMaskModel` is, `'raw'` by default.
 - A value that is not a string is read as `String(value)`. A value that is too
   long or holds characters the mask rejects fails.
-- The error is `{ inputMask: { mask, value } }`, with the pattern and the value
-  as text.
+- The error is `{ inputMask: { mask, value } }`, with the mask as given (the
+  pattern string or the mask from `listMask` or `regexpMask`) and the value as
+  text.
 
 The validator keeps the mask it was created with. See
 [Forms](/guides/forms/#validation).

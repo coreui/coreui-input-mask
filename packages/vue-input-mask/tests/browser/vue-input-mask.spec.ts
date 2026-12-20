@@ -17,9 +17,11 @@ import {
  afterEach, describe, expect, it, vi
 } from 'vitest'
 import { cdp, server, userEvent } from 'vitest/browser'
+import { listMask } from '@coreui/input-mask'
 import { type VueInputMaskOptions, useInputMask, vInputMask } from '../../src/index.ts'
 
 const PHONE = '+48 000 000 000'
+const TAX = listMask(['000.000.000-00', '00.000.000/0000-00'])
 let app: App | undefined
 
 const mount = async (component: Component) => {
@@ -48,6 +50,26 @@ afterEach(() => {
   app?.unmount()
   app = undefined
   document.body.replaceChildren()
+})
+
+describe('kinds', () => {
+  it('K7 the directive takes a kind as its value, and useInputMask takes it as mask', async () => {
+    const host = await mount(
+      defineComponent(() => {
+        const field = ref<HTMLInputElement | null>(null)
+
+        useInputMask(field, { mask: TAX })
+
+        return () => h('div', [withDirectives(h('input'), [[vInputMask, TAX]]), h('input', { ref: field })])
+      })
+    )
+    const [direct, composed] = host.querySelectorAll('input')
+
+    await type(direct!, '123456789012')
+    await type(composed!, '12345678901')
+
+    expect([direct!.value, composed!.value]).toEqual(['12.345.678/9012', '123.456.789-01'])
+  })
 })
 
 describe('useInputMask', () => {

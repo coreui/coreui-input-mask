@@ -7,7 +7,7 @@ description: "Element and value of vInputMask, the Vue directive of CoreUI Input
 import Options from '@api/VueInputMaskOptions.api.json'
 
 ```ts
-vInputMask: ObjectDirective<HTMLElement, string | VueInputMaskOptions>
+vInputMask: ObjectDirective<HTMLElement, string | MaskKind | VueInputMaskOptions>
 ```
 
 ```vue
@@ -35,11 +35,12 @@ When the element unmounts, the mask is removed and the field keeps its value.
 
 ## Value
 
-A pattern string, or the options of `useInputMask`. A new value, or options
-changed in place, update the mask. `mask` and `maskPlaceholder` are compared by
-value, so an equal string written inline in the template changes nothing when
-the component renders again. `tokens` is compared by identity: a `tokens`
-object written inline updates the mask on every render, so keep it outside the
-template.
+A pattern string, a mask made by `listMask` or `regexpMask`, or the options of
+`useInputMask`. A new value, or options changed in place, update the mask. A
+pattern and `maskPlaceholder` are compared by value, so an equal string written
+inline in the template changes nothing when the component renders again.
+`tokens` and a mask from `listMask` or `regexpMask` are compared by identity:
+written inline, they update the mask on every render, and a changed mask clears
+the undo history, so keep them outside the template.
 
 <Api data={Options} />

@@ -67,9 +67,9 @@
     },
     {
       "name": "update",
-      "type": "(options: string | InputMaskOptions) => void",
+      "type": "(options: string | InputMaskOptions | MaskKind) => void",
       "default": null,
-      "description": "Changes the pattern or options and refits the raw value. Fires no event; a changed value clears the undo history.",
+      "description": "Changes the mask or options and refits the raw value. Fires no event; a changed value or a changed mask clears the undo history.",
       "since": null,
       "deprecated": null
     }

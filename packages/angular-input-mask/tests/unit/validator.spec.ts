@@ -1,6 +1,7 @@
 import '@angular/compiler'
 import { FormControl } from '@angular/forms'
 import { describe, expect, it } from 'vitest'
+import { listMask, regexpMask } from '@coreui/input-mask'
 import { inputMaskValidator } from '../../src/index.ts'
 
 const PHONE = '+48 000 000 000'
@@ -61,5 +62,30 @@ describe('inputMaskValidator', () => {
     expect(errors(12_345_678, PHONE)).toEqual({ inputMask: { mask: PHONE, value: '12345678' } })
     expect(errors('anything', '')).toBeNull()
     expect(errors('anything', null)).toBeNull()
+  })
+
+  it('K8 validates a list: raw held and full, or formatted text the reading shows exactly', () => {
+    const tax = listMask(['000.000.000-00', '00.000.000/0000-00'])
+
+    expect(errors('12345678901', tax)).toBeNull()
+    expect(errors('12345678901234', tax)).toBeNull()
+    expect(errors('123456789012', tax)).toEqual({ inputMask: { mask: tax, value: '123456789012' } })
+    expect(errors('11.222.333/0001-81', tax, 'formatted')).toBeNull()
+    expect(errors('123.456.789-01', { mask: tax }, 'formatted')).toBeNull()
+    expect(errors('12.345.678/9012', tax, 'formatted')).not.toBeNull()
+  })
+
+  it('K8 validates a regular expression only when accept takes the value whole and complete matches', () => {
+    const pin = regexpMask({ accept: /\d{0,4}/, complete: /\d{4}/ })
+
+    expect(errors('1234', pin)).toBeNull()
+    expect(errors('1234', pin, 'formatted')).toBeNull()
+    expect(errors('123', pin)).not.toBeNull()
+    expect(errors('12x345', pin)).not.toBeNull()
+    expect(errors('12x345', pin, 'formatted')).not.toBeNull()
+  })
+
+  it('K4 refuses tokens beside a kind when the validator is created', () => {
+    expect(() => inputMaskValidator({ mask: listMask(['00']), tokens: {} })).toThrow(TypeError)
   })
 })
