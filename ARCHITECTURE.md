@@ -11,9 +11,9 @@
 This file is the behavior contract. Most rules have a spec in a package's
 `tests` with the rule's number in its title, and a behavior change starts with
 a change here. The first release covers fixed patterns, a list of fixed
-patterns and a regular expression for the whole value (section 13): no optional
-or repeating sections, numbers, dates, functions as masks, eager literals or
-overwrite mode.
+patterns and a regular expression for the whole value (section 13), and numbers
+and currency amounts (section 14): no optional or repeating sections, dates,
+functions as masks, eager literals or overwrite mode.
 
 ## 1. Pattern
 
@@ -221,7 +221,12 @@ pressing either key removes nothing (E5).
 - D6. Composition: nothing is reconciled between `compositionstart` and
   `compositionend`; `compositionend` resolves one insertion (D4) against the
   selection recorded at `compositionstart`, so one committed character is read
-  as data (R1). `input` events that carry `isComposing` are ignored.
+  as data (R1). A composition that ends with the value the mask shows writes
+  nothing (cancelled, or committing the character it replaced): the text and
+  the caret stay as the browser left them, so a selected separator is not read
+  as typed again and the next character goes where the browser put the caret.
+  On a value written from outside the composition is attributed like any
+  other edit (D11). `input` events that carry `isComposing` are ignored.
   Driven in the suite only in Chromium, through the DevTools protocol. Not
   measured: the order of the last `input` and `compositionend` in Safari and
   on Android keyboards.
@@ -275,7 +280,15 @@ pressing either key removes nothing (E5).
   `sync()`. An edit that begins on such a value is attributed against that
   unformatted text (D4, D5) with its offsets mapped to the same characters of
   the state, and its fallback is the text reader over the whole value (`412`
-  written from outside, then `3` typed at its end, gives `+48 412 3`). Nothing
+  written from outside, then `3` typed at its end, gives `+48 412 3`). When
+  the text reader reads such a value as empty although it holds characters (a
+  number the mask cannot read, `12.3456` in a field with two fraction digits;
+  a pattern's placeholder guide or literals alone), the edit is attributed
+  against that empty value like any other: a digit typed after `12.3456`
+  starts a new value, `7`, Backspace empties the field, and `1` typed after a
+  written `dd/mm/yyyy` gives `1d/mm/yyyy`. The adapter cannot tell a text the
+  mask cannot read from one that reads as empty, so it does not try to keep
+  the first for correction. Nothing
   is written during `beforeinput`: WebKit drops the edit in progress when the
   value changes there (measured with Playwright WebKit in CI).
   Getters also read the element's selection into `state.selection` while the
@@ -650,10 +663,16 @@ Forms talk to the mask and not to the field.
 - I6. **`@coreui/input-mask/auto`** is an import with a side effect: it calls
   `initInputMasks()` when the document is parsed, at once when it already is,
   and does nothing without a document. The main entry does not scan.
-- I7. **Script-tag build.** `dist/coreui-input-mask.min.js` is the main entry
-  plus `auto` as one classic script with the global `CoreUIInputMask`;
-  `dist/coreui-input-mask.esm.min.js` is the same as one module. `unpkg` and
-  `jsdelivr` in `package.json` name the classic file.
+- I7. **Script-tag build.** `dist/coreui-input-mask.min.js` is the main entry,
+  without `numberMask`, plus `auto` as one classic script with the global
+  `CoreUIInputMask`; `dist/coreui-input-mask.esm.min.js` is the same as one
+  module. `numberMask` comes in its own pair, `dist/coreui-input-mask-number.min.js`
+  with the global `CoreUIInputMaskNumber` and
+  `dist/coreui-input-mask-number.esm.min.js`, so a page without numbers does not
+  load them (mrholek, 2026-12-20). A number kind from that file works in the
+  main file's functions whichever loads first (K1, I8); both files have to be of
+  the same version. `unpkg` and `jsdelivr` in `package.json` name the main
+  classic file.
 - I8. **Several copies.** The instances and the mark of a scanned field are
   kept once per page, under `Symbol.for('coreui.input-mask@1')` and
   `Symbol.for('coreui.input-mask@1.declared')` on `globalThis`, so two copies
@@ -673,16 +692,17 @@ createMask(pin, { mask: regexpMask({ accept: /\d{0,4}/, complete: /\d{4}/ }) })
 
 Everywhere a mask is taken (`createMask`, `update`, the pure API, the adapters,
 the Angular validator) it may be a pattern string or a **kind** made by
-`listMask` or `regexpMask`; the pure API also takes a compiled pattern, as
-before. Attributes take a pattern only (I1): a kind is set from script.
+`listMask`, `regexpMask` or `numberMask` (section 14); the pure API also takes a
+compiled pattern, as before. Attributes take a pattern only (I1): a kind is set from script.
 
-- K1. **A kind carries its own operations.** `listMask` and `regexpMask` return
-  read-only objects with `type` (`'list'`, `'regexp'`), `version: 1` and the
-  operations the engine calls; a compiled pattern has `type: 'pattern'`. The
-  shared entry points (`createMask`, the pure API, the declarative layer)
-  depend only on fixed patterns and on calling those operations, so a bundle
-  holds the code of a kind only when it imports the kind's factory; the build
-  checks that `createMask` and `format` alone contain neither. A kind made by
+- K1. **A kind carries its own operations.** `listMask`, `regexpMask` and
+  `numberMask` return read-only objects with `type` (`'list'`, `'regexp'`,
+  `'number'`), `version: 1` and the operations the engine calls; a compiled
+  pattern has `type: 'pattern'`. The shared entry points (`createMask`, the
+  pure API, the declarative layer) depend only on fixed patterns and on
+  calling those operations, so a bundle holds the code of a kind only when it
+  imports the kind's factory; the build checks that `createMask` and `format`
+  alone contain none of them. A kind made by
   one copy of the library works in another copy of the same `version` (I8). A
   kind of an unknown `type` or `version` throws `TypeError` where a mask is
   taken. Writing a kind by hand is not supported in this release.
@@ -833,6 +853,9 @@ to every pattern.
   passes as bare characters some pattern holds and fills. A
   regular expression: a value passes, in either mode, when `accept` takes it
   whole and `complete` matches it; a value the filter of X3 would change fails.
+  A number: M24; the validator tells it by its `type`, the one place an adapter
+  reads more of a kind than its operations, because the reading of N15 would
+  judge an amount the field does not show (`1.234` in `de-DE`).
 - K9. Screen readers, measured once with VoiceOver on macOS 14 (Chromium 161,
   Safari 17.6): when a list switches patterns, Chromium reads the value from the
   first changed character (`.345.678/9012`) and Safari the typed character and
@@ -840,3 +863,336 @@ to every pattern.
   that the format changed. A character a regular expression drops is silent in
   Chromium, and Safari reads it with the value. The library announces nothing
   (D9a). Not measured: paste, NVDA, JAWS, TalkBack, iOS.
+
+## 14. Numbers and currency amounts
+
+```js
+import { createMask, numberMask } from '@coreui/input-mask'
+
+const amount = numberMask({ locale: 'pl-PL', currency: 'PLN', min: 0 })
+
+createMask(price, { mask: amount })
+amount.pad(instance.raw) // '5' → '5.00', for the page to write back
+```
+
+`numberMask(options?)` makes a kind (section 13: K1 to K9 apply) of `type:
+'number'`. The value is an exact decimal string; the field shows it the way
+`Intl.NumberFormat` shows a number in the locale, and every edit is applied to
+the value, never to the text.
+
+### Options
+
+- M1. **Options.** All optional.
+  - `locale`: a locale `Intl.NumberFormat` takes, requested with `'en-US'` as
+    the fallback (`[locale, 'en-US']`), so neither an omitted nor an
+    unsupported locale falls back to the runtime's own: a server and a browser
+    render the same text. `-u-nu-` extensions are honoured (`'ar-EG'` shows
+    Arabic-Indic digits, `'en-US-u-nu-fullwide'` full-width ones).
+  - `currency`: an ISO 4217 code; the currency style of `Intl.NumberFormat`
+    places the symbol, the spacing and the sign as the locale does.
+  - `prefix`, `suffix`: literal strings put right before the first digit and
+    right after the last number character, inside the locale's sign and marks
+    (`-$5`). Not together with `currency`.
+  - `decimalSeparator`, `groupSeparator`: replace the locale's characters in the
+    text; `groupSeparator: ''` turns grouping off.
+  - `maximumFractionDigits`: an integer from 0 to 100, as `Intl.NumberFormat`
+    takes; 0 makes an integer field.
+    Without `currency` there is no limit; with it, the currency's
+    (`resolvedOptions()`: USD, EUR, PLN 2, JPY 0, KWD 3).
+  - `minimumFractionDigits`: an integer from 0 to 100, used by `pad` only (M3).
+    Without `currency` 0, with it the currency's; a default above
+    `maximumFractionDigits` is lowered to it (`currency: 'USD',
+    maximumFractionDigits: 0` is an integer field and pads nothing).
+  - `maximumIntegerDigits`: a safe integer from 1, no limit by default. The library's
+    own option: `Intl.NumberFormat` has no such one.
+  - `min`, `max`: inclusive bounds, each a decimal string (`-?[0-9]+(\.[0-9]+)?`)
+    or a safe integer. A number with a fraction is refused because it is not
+    the decimal it was written as (`99999999999999.99` is
+    `99999999999999.98`).
+- M2. **Compile.** `TypeError` for: `currency` with a `prefix` or `suffix` that
+  is not empty (an empty affix is no affix); a
+  fraction or integer limit that is not an integer in its range; a
+  `minimumFractionDigits` given above `maximumFractionDigits`; a bound that is
+  neither a decimal string nor a safe integer; `min` above `max`; a
+  `decimalSeparator` that is empty, longer than one code point or white space;
+  a `groupSeparator` longer than one code point;
+  equal decimal and group separators in force; a separator, prefix or suffix
+  that holds a digit (`\p{Nd}` or one of the locale's digits, such as `一` in
+  `zh-CN-u-nu-hanidec`), a minus sign or a bidi mark. A currency symbol that
+  holds a separator (`kr.` in `da-DK`, `ج.م.` in `ar-EG-u-nu-latn`) is fine:
+  the readers take the affixes off whole before any separator (M10). A currency that
+  `Intl.NumberFormat` refuses, and a locale it cannot parse, throw what it
+  throws (`RangeError`). Options that are not listed are ignored, as
+  `Intl.NumberFormat` ignores them.
+- M3. **`pad(raw)`** is a method of the kind and touches no field. For a raw
+  value with at least one digit it adds zeros to the fraction up to
+  `minimumFractionDigits` (`5` → `5.00`, `5.` → `5.00`, `5.1` → `5.10` in
+  USD); anything else (`''`, `-`, a value the kind does not hold) comes back
+  unchanged. It never removes a digit, never rounds and never strips leading
+  zeros. The page writes the result itself (`setRaw`, the framework's model);
+  `setRaw` fires no `onValueChange` (D9), so a framework model is updated by the
+  page. The library pads nothing on its own: not while typing, not on blur,
+  not in `format`.
+
+### Value and text
+
+- M4. **Raw value.** `raw` is `''`, `-` or `-?[0-9]+(\.[0-9]*)?` in ASCII:
+  digits as typed (`007`, `12.00` stay), a dot for the decimal, no grouping,
+  no affix. A `.` always has a digit before it. Within the limits: no `.` when
+  `maximumFractionDigits` is 0, no more fraction digits than it allows, no
+  more integer digits than `maximumIntegerDigits`, and no sign unless
+  negative values are allowed (M21).
+- M5. **Complete.** `complete` is true when `raw` is `-?[0-9]+(\.[0-9]+)?` and
+  lies within `min` and `max`, compared as decimals (`-0` equals `0`). `''`,
+  `-` and `12.` are never complete. Padding has no part in it: `5` is complete
+  in a USD field.
+- M6. **Text.** Empty `raw` gives `''`. Otherwise the text is what one
+  `Intl.NumberFormat` call gives for a stand-in of the value: the signed
+  `BigInt` with as many integer digits as `raw` (`1000n` for `1234` and for
+  `0007`, `-1n` for a lone `-`), formatted with exactly one fraction digit.
+  Every part of the result stays as the locale gives it (sign, currency,
+  literal and bidi marks, group separators), except that the integer parts
+  receive the digits of `raw` in order, the fraction part receives the whole
+  fraction of `raw`, the decimal part stays only when `raw` has a `.`, and a
+  lone `-` keeps no integer part. Digits are shown in the locale's numbering
+  system. `prefix` stands right before the first integer part, `suffix` right
+  after the last number part; the separator options replace the decimal and
+  group parts. Grouping follows the locale for the number of integer digits,
+  leading zeros included (`pl-PL` `1234`, `12 345`; `en-US` `0,007`; `en-IN`
+  `12,34,567`). Measured in Node 26.12.1: the rendering equals
+  `Intl.NumberFormat` on the exact decimal string for 34 locales, nine
+  currencies and none, both signs (`scripts/probes/input-mask-numbers/` in the
+  development workspace); browsers are not measured.
+- M7. **Offsets.** Every UTF-16 unit of the text belongs either to a raw
+  character (a digit, which can take two units, the decimal, the sign) or to a
+  literal (a group separator, the currency, an affix, a space, a bidi mark).
+  `rawIndex(p)` counts the raw characters wholly left of `p` (S4).
+- M8. **Caret.** After an edit that changes `raw` the caret is put after `n`
+  raw characters (`n` from E3, E4, E6, E7: after the last inserted character,
+  at the first removed one): right after the `n`-th raw character, before any
+  literal that follows it; when those `n` characters are only the sign, at the
+  place of the first digit, after the literals in front of it (`-$|5`,
+  `€ -|5`; `-$|` and `-| zł` for a lone sign); when they are none, right before
+  the first raw character (`$|5`, `|-$5`), so a selection read from text (K7)
+  that starts at the sign keeps the sign in it. M15 and M18 have
+  their own exceptions; a selection edit, E5 and a rejected edit keep the
+  selection they define. The library still does not move a caret the user
+  placed (S3).
+
+### Readers
+
+- M9. **Data reader** (`createStateFromRaw`, `setRaw`, `update`): a `raw` the
+  kind holds (M4) is kept exactly; one it holds once the zeros at the end of
+  the fraction are dropped, and a `.` left alone with them, is kept that way
+  (`5.00` in a JPY field is `5`, the same amount); anything else gives empty
+  `raw`. Nothing is read through the locale: `1,234` and `1e5` are not raw
+  values. An `update()` to a mask that holds the value in neither way (fewer
+  fraction digits that are not zeros, fewer integer digits, no negatives)
+  empties it, and the framework adapters report the change (A13, V6, N5).
+- M10. **Text reader** (paste, drop, an insertion longer than one code point,
+  `setValue`, an initial value, a form reset, a value written from outside,
+  `createState`, `format`). The text is read whole, and is a number or nothing:
+  1. Bidi marks are dropped wherever they stand, white space at both ends.
+  2. The affixes are the literal runs the mask itself shows before the first
+     and after the last number character (M6), for a positive and for a
+     negative value: the currency as the locale writes it, `prefix`, `suffix`,
+     with their spacing. They are matched as whole strings at the start and at
+     the end, white space inside them not counted; the sign may stand before
+     or after the leading run (`-$5`, `$-5`, `€ -5`). This comes before
+     any separator is read, so the dots of `ج.م.` are not separators. Any other
+     letter or symbol makes the text unreadable.
+  3. One sign: `-`, U+2212, the full-width U+FF0D or the locale's minus sign.
+     Two signs, a sign after the digits, parentheses, an exponent (`1e5`) and
+     an en dash make the text unreadable.
+  4. Digits are ASCII, the locale's, Arabic-Indic, extended Arabic-Indic and
+     full-width; they are stored in ASCII.
+  5. Separators. A **local reading** takes the separators in force: the
+     decimal (`decimalSeparator` or the locale's) once, and the group
+     separator (`groupSeparator`, otherwise the locale's even when grouping is
+     off, unless it is the decimal in force; any of U+0020, U+00A0, U+202F,
+     U+2009 when it is a space; a tab or a line break is never a group
+     separator) between groups of the locale's sizes
+     (`1,234,567`; `12,34,567` in `en-IN`; the first group may be short). When
+     the text does not read that way, a **foreign reading** takes the last
+     separator as the decimal when it occurs once and is a character M14 takes
+     as a decimal (so `12٬5` in `ar-EG` and `12'5` are unreadable), and one
+     other character of `.`, `,`, `'`, U+2019, U+066C or one of the four spaces
+     as the group separator, between
+     groups of three or of the locale's sizes (`1.234,56` in `en-US`,
+     `1,234.56` in `de-DE`, `$ 1 234,56` in a USD field). A single separator
+     with valid groups reads locally (`1,234` is `1234` in `en-US`, `1.234` is
+     `1234` in `de-DE`); one without valid groups is the decimal (`12,5` is
+     `12.5` in `en-US`), and so is a single separator the locale does not use
+     (`1.234` in `fr-FR` is `1.234`). A text with no decimal and two or more
+     separators of one character, or one that cannot be a decimal (a space,
+     `'`, U+2019, U+066C), all between valid groups, is an integer
+     (`1,234,567` in `en-IN`, `1.234.567` in `en-US`, `1 234` in `en-US`). The
+     full-width U+FF0C and U+FF0E are read as `,` and `.` (`１，２３４` in
+     `ja-JP` is `1234`), unless one of them is the separator in force. A decimal with no digit before it reads as `0.` (`.5`
+     is `0.5`).
+  6. The result has to meet M4 as it stands; otherwise the text is
+     unreadable. Zeros at the end of the fraction are not dropped here, unlike
+     M9: the text is the user's, and an edit attributed against it has to find
+     every character (`5.00` pasted into a JPY field is rejected).
+
+  An unreadable text inserted by an edit is rejected (E2, the same object), and
+  so is one that carries no digit, decimal or sign (`$`, a space); as a whole
+  value it gives empty `raw`. Nothing is kept from part of a text: a
+  shortened amount is a different amount. A form reset reads the default text
+  with the mask in force (D12), so a page that changes the locale also writes
+  the default text the new locale reads.
+- M11. **Formatted reader** (an edit the adapter could not attribute when the
+  field held characters, D4; `createStateFromFormatted`; `unformat`; nothing
+  else). The field's own text: the affix runs of M10 are taken off whole at
+  the start and the end, bidi marks and the group separator in force are
+  skipped wherever they stand, digits of M10 are digits, the decimal in force
+  and any other character M14 takes as a decimal is the decimal, a minus sign
+  before the first digit is the sign, also after a skipped separator (`,-12`
+  reads `-12`). Any other character, a second decimal or
+  a second sign makes the text unreadable: an edit the mask cannot read gives
+  `previous` (nothing changes), and without `previous` the result is empty
+  `raw`. A result that does not meet M4 as it stands is unreadable too. An
+  autocorrection that replaces the whole value goes this way (D4), so a group
+  separator in it is skipped: `12,50` replacing `7` in `en-US` gives `1250`,
+  where a paste gives `12.50`; the adapter cannot tell such a replacement from
+  a correction of one word.
+- M12. **Round trip.** For every `raw` the kind holds, `createStateFromRaw`
+  gives the text of M6, and `unformat` of that text gives `raw`. `format` reads
+  its argument as text (M10), so a raw value whose dot the locale reads as a
+  group separator is formatted as an integer (`format('1.234', de)` is
+  `1.234` for 1234): pass raw values to `createStateFromRaw`. This is an
+  exception to the round trip of section 7, as L8 is.
+
+### Edits
+
+`i`, `j`, `head`, `tail` as in section 4, through M7. An insertion at raw index
+0 of a negative value with nothing selected (a digit, a decimal, a text without
+a sign) goes after the sign; with a selection it replaces the selection, the
+sign included when selected.
+
+- M13. **A digit** (one code point of M10, step 4) replaces the selection and
+  is stored in ASCII. Rejected (E2) when the result has more fraction or
+  integer digits than the limits allow; a full fraction takes no digit, also
+  in the middle (the tail is never dropped, E1). A leading zero is a digit
+  like any other.
+- M14. **A decimal** (one code point: `decimalSeparator` when given, `.`, `,`,
+  the locale's decimal separator, U+066B, U+FF0E, U+FF0C), in every locale and
+  also when it is the locale's group separator (`,` typed in `en-US` is the
+  decimal):
+  - rejected when `maximumFractionDigits` is 0;
+  - when no `.` of `raw` stands outside the selection, a `.` replaces the
+    selection; the digits after it become the fraction and the edit is
+    rejected when there are more of them than the limit allows. With no digit
+    before it a `0` is put in front (`.` in an empty field gives `0.`, after a
+    lone `-` gives `-0.`);
+  - when a `.` of `raw` stands outside the selection: with the caret collapsed
+    right before it, the caret moves after it and nothing else changes;
+    anywhere else rejected.
+
+  Other separators typed alone (a space, U+00A0, U+202F, `'`, U+066C), unless
+  given as `decimalSeparator`, are rejected. Typing `1,234` by hand in `en-US`
+  therefore gives `1.23` with two fraction digits, and `1.234` with three or
+  more, an amount a thousand times smaller. The reason is touch keyboards,
+  whose one decimal key is a `,` or a `.` by the device's settings, not the
+  page's (WebKit bug 247242), so a field that refused it could not take a
+  fraction at all. Text is read by M10, so a pasted `1,234` is `1234`.
+- M15. **A minus sign** (`-`, U+2212, U+FF0D, the locale's minus): rejected
+  when negative values are not allowed (M21). With a collapsed selection it
+  changes the sign of the value (adds a leading `-` or removes it), and the
+  caret stays after the same digits and decimal as before (`-$12.|34` gives
+  `$12.|34`). In an empty field it gives a lone `-`, and on a lone `-` it
+  gives `''`. With a selection it replaces the selection like any typed
+  character and is rejected when the result does not meet M4 (select all and
+  `-` gives a lone `-`); a `.` left with no digit before it gets a `0` in
+  front, selected, as in M18 (`[0].56` and `-` gives `-[0].56`).
+- M16. **Any other code point** typed alone (a letter, `+`, a space, a symbol)
+  is rejected (E2).
+- M17. **Text** (M10) replaces the selection. With the whole value selected, or
+  an empty field, the result is the reading. Otherwise the text is read as a
+  fragment: the affixes and separators of M10, at most one decimal with or
+  without digits before it (`.5` after `12` gives `12.5`), and a sign only
+  when the fragment goes to raw index 0 and `raw` has no sign outside the
+  selection; its sign, digits and decimal are put into `raw` at `[i, j)`
+  (`-3` pasted before `12` gives `-312`). The edit is rejected as a whole when the text is
+  unreadable or the result does not meet M4, a second decimal included (E2);
+  the caret goes after the last inserted character (M8).
+- M18. **Removal.** E4 to E7 with M7: a range with raw characters removes them,
+  a range with only literals removes nothing (E5); Backspace removes the raw
+  character before the caret (a digit, the decimal or the sign), Delete the one
+  after it, so a group separator is never removed on its own and Backspace
+  right after it removes the digit before it. A range of literals collapses to
+  its start, or to the start of a character of two units it begins inside
+  (S4). Then:
+  - a `.` left with no digit before it gets a `0` in front, and that `0` is
+    selected, so the next digit replaces it (`1,234.56` with the integer part
+    deleted gives `0.56` with `0` selected; typing `9` gives `9.56`); when the
+    `0` leaves `raw` as it was, the removal is rejected (`0.5`, Backspace
+    after `0`);
+  - a removed `.` joins the fraction to the integer part; the removal is
+    rejected when the integer part then has more digits than
+    `maximumIntegerDigits` (E8);
+  - `min` and `max` reject nothing (M21).
+
+  Otherwise the caret follows M8.
+- M19. **Example**, `en-US`, USD, `raw = -1234.56`. `formatted =
+  '-$1,234.56'`; offsets: `-`0 `$`1 `1`2 `,`3 `2`4 `3`5 `4`6 `.`7 `5`8 `6`9,
+  end 10.
+
+  | caret `p` | Backspace → `formatted`, caret | Delete → `formatted`, caret |
+  | --- | --- | --- |
+  | 0 | nothing | `$1,234.56`, 1 |
+  | 1, 2 | `$1,234.56`, 1 | `-$234.56`, 2 |
+  | 3, 4 | `-$234.56`, 2 | `-$134.56`, 3 |
+  | 5 | `-$134.56`, 3 | `-$124.56`, 4 |
+  | 6 | `-$124.56`, 4 | `-$123.56`, 5 |
+  | 7 | `-$123.56`, 5 | `-$123,456`, 7 |
+  | 8 | `-$123,456`, 7 | `-$1,234.6`, 8 |
+  | 9 | `-$1,234.6`, 8 | `-$1,234.5`, 9 |
+  | 10 | `-$1,234.5`, 9 | nothing |
+
+  Typing `9` in `en-IN` `12|,34,567` gives `1,29|,34,567`.
+- M20. **History** is K2: undo and redo restore `raw` and the selection.
+
+### Range, adapters, scope
+
+- M21. **Range.** `min` and `max` decide `complete` only. A value outside them
+  is kept as typed and never clamped, so `99.99` with `max: '100'` becomes
+  `9999` when the decimal is deleted, incomplete. Negative values are allowed
+  when `min` is not given or is below zero, and the locale puts the sign before
+  the number; otherwise a minus sign is rejected (M15) and a text with a sign is
+  unreadable (M10). Of 102 locales measured in Node 26.12.1 only `fy` and
+  `fy-NL` with a currency put it after (`€ 12-`), so such a field takes no
+  negative value (M26).
+- M22. **Pure API.** `createState` is M10, `createStateFromRaw` M9,
+  `createStateFromFormatted` and `unformat` M11, `applyEdit` M13 to M18,
+  `format` M10 then M6.
+- M23. **Adapters.** The DOM adapter and the framework adapters reach the kind
+  through K7 as any kind; `onReject` (D9a) fires for a rejected character (a
+  letter, a second decimal, a digit over a full fraction). The adapter sets no
+  attribute: `inputmode` is the page's. The docs recommend `numeric` for an
+  integer field without negatives, `decimal` for one with a fraction and
+  without negatives, and `text` when a minus has to be typed on an iPhone,
+  whose numeric and decimal keyboards have no minus key (Base UI
+  `NumberFieldRoot.tsx:264-278`, React Aria `useNumberField.ts:206-230`).
+- M24. **Angular validator** (K8 for numbers; for a number kind this replaces
+  the reading of N15). Empty passes. In `raw` mode the value passes when the
+  data reader keeps it (M9, also as it drops zeros at the end of the fraction:
+  `5.00` in a JPY field is `5`) and the result is complete (M5); in
+  `formatted` mode when the text reader (M10) reads it to a complete value
+  (`12,5` in `en-US` is `12.5`). Each mode reads the value the way the
+  directive writes it (N3), so the validator judges the amount the field
+  shows.
+- M25. **Screen readers.** The mask announces nothing, as for patterns.
+  Measured once, VoiceOver on macOS 14.8.2 in Chromium 161 and Safari 17.6: a
+  digit that adds or moves a group separator reads in Chromium as the value
+  from the first character that changed (`,234` for the fourth digit), in
+  Safari as the whole value; a `,` typed as the decimal in `en-US` reads as
+  `.` in Chromium; a minus typed after the digits, which puts the sign in front of them, is
+  silent in Chromium and reads as the whole value in Safari; a refused letter
+  is silent in Chromium. Not measured: a minus typed first, paste, other screen
+  readers.
+- M26. **Not in this release:** accounting negatives in parentheses, a sign
+  after the number, cash-register entry (digits entering from the right),
+  `Intl`'s percent style (a percentage is a `suffix`), compact and scientific
+  notation, rounding, stepping with arrow keys or the wheel, a typed value
+  (`Number`, `BigInt`) on the state, numbers in attributes (I1).
