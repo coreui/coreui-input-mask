@@ -10,9 +10,10 @@
 
 This file is the behavior contract. Most rules have a spec in a package's
 `tests` with the rule's number in its title, and a behavior change starts with
-a change here. The first release covers fixed patterns only:
-no optional or repeating sections, numbers, dates, regular-expression or dynamic
-masks, eager literals or overwrite mode.
+a change here. The first release covers fixed patterns, a list of fixed
+patterns and a regular expression for the whole value (section 13): no optional
+or repeating sections, numbers, dates, functions as masks, eager literals or
+overwrite mode.
 
 ## 1. Pattern
 
@@ -173,7 +174,7 @@ pressing either key removes nothing (E5).
 
 ## 6. DOM adapter
 
-`createMask(element, pattern | options) → instance`.
+`createMask(element, pattern | kind | options) → instance`.
 
 - D1. `element` is an `<input>` of type `text`, `tel`, `search`, `url` or
   `password`. Anything else throws `TypeError`: other types have no selection
@@ -249,7 +250,7 @@ pressing either key removes nothing (E5).
   changes `raw`, after the element holds the new value. It is not called for
   `setValue`, `setRaw`, `update`, initialization or a form reset. A silent
   write that changes neither `raw` nor the element's value keeps the caret and
-  the history. `setValue` and `setRaw` read `null` and `undefined` as `''` and
+  the history, unless `update()` changed the mask (K3). `setValue` and `setRaw` read `null` and `undefined` as `''` and
   anything else through `String()`.
 - D9a. `onReject(text, state)` is called once when an insertion the adapter
   could attribute (D4) is rejected as a whole (E2), with the text the browser
@@ -304,7 +305,7 @@ instance.complete
 instance.state
 instance.setValue(text)   // text reader; no events
 instance.setRaw(raw)      // data reader; no events
-instance.update(pattern | options)  // refits raw into the new mask with the data reader
+instance.update(pattern | kind | options)  // refits raw into the new mask with the data reader
 instance.sync()           // D11 now, and writes the formatted value back; with nothing written from outside it does nothing, an open edit included
 instance.destroy()
 ```
@@ -481,7 +482,8 @@ useInputMask(field, { mask: '+48 000 000 000', onValueChange, onReject })
   a ref and changing a reactive object in place all call `update()` with all
   three. `onValueChange` and `onReject` are read from the options when they are
   called.
-- V3. **Directive.** `v-input-mask` takes a pattern string or an options object.
+- V3. **Directive.** `v-input-mask` takes a pattern string, a kind (section 13)
+  or an options object.
   `mounted` attaches and looks again one tick later, after the other
   directives of the element have run; `updated` follows a changed option and a
   changed field; `unmounted` destroys. The binding is watched deeply, so a
@@ -537,8 +539,8 @@ Forms talk to the mask and not to the field.
 ```
 
 - N1. **Directive.** `InputMaskDirective`, selector `input[cInputMask]`,
-  exported as `cInputMask`. Inputs: `cInputMask` (a pattern string or
-  `{ mask, tokens, maskPlaceholder }`; `null` or `''` for no mask) and
+  exported as `cInputMask`. Inputs: `cInputMask` (a pattern string, a kind
+  (section 13) or `{ mask, tokens, maskPlaceholder }`; `null` or `''` for no mask) and
   `cInputMaskModel` (`'raw'` by default, or `'formatted'`). Outputs:
   `cInputMaskValueChange` (the state) and `cInputMaskReject`
   (`{ text, state }`), both for edits of the user only. Signals on the
@@ -631,8 +633,8 @@ Forms talk to the mask and not to the field.
   document and without a root it returns an empty list.
 - I3. **Again.** A later call updates the instances a scan created: a changed
   pattern, a changed or removed placeholder. It is `update()`: the instance and
-  its raw value stay, and the undo history stays unless the text of the field
-  changes (D11). Nothing is observed: a changed attribute and an added field
+  its raw value stay, and the undo history is cleared when the pattern or the
+  placeholder changed (K3). Nothing is observed: a changed attribute and an added field
   wait for the next call. A field whose attribute was removed or emptied keeps
   its mask until the page destroys the instance.
 - I4. **Errors.** A field `createMask` or `update()` refuses is passed to
@@ -659,3 +661,182 @@ Forms talk to the mask and not to the field.
   mask a field twice and either copy can update or look up a field. What is
   stored under these keys is the public `InputMask`; a release that changes it
   incompatibly takes new keys.
+
+## 13. Mask kinds: a list of patterns and a regular expression
+
+```js
+import { createMask, listMask, regexpMask } from '@coreui/input-mask'
+
+createMask(taxId, { mask: listMask(['000.000.000-00', '00.000.000/0000-00']) })
+createMask(pin, { mask: regexpMask({ accept: /\d{0,4}/, complete: /\d{4}/ }) })
+```
+
+Everywhere a mask is taken (`createMask`, `update`, the pure API, the adapters,
+the Angular validator) it may be a pattern string or a **kind** made by
+`listMask` or `regexpMask`; the pure API also takes a compiled pattern, as
+before. Attributes take a pattern only (I1): a kind is set from script.
+
+- K1. **A kind carries its own operations.** `listMask` and `regexpMask` return
+  read-only objects with `type` (`'list'`, `'regexp'`), `version: 1` and the
+  operations the engine calls; a compiled pattern has `type: 'pattern'`. The
+  shared entry points (`createMask`, the pure API, the declarative layer)
+  depend only on fixed patterns and on calling those operations, so a bundle
+  holds the code of a kind only when it imports the kind's factory; the build
+  checks that `createMask` and `format` alone contain neither. A kind made by
+  one copy of the library works in another copy of the same `version` (I8). A
+  kind of an unknown `type` or `version` throws `TypeError` where a mask is
+  taken. Writing a kind by hand is not supported in this release.
+- K2. **Same state, same rules around it.** A kind produces `MaskState` (S3,
+  S4, E9 and the adapter rules apply unchanged). `applyEdit` returns the same
+  object when nothing changes. The undo history stores `{ raw, selection }`;
+  undo and redo restore that `raw` exactly, without reading it again, and
+  derive the rest from it.
+- K3. **A changed mask clears the history.** `update()` that changes the mask
+  (another pattern string, another compiled pattern or kind object, other
+  `tokens` or another `maskPlaceholder`) clears the undo and redo history, also
+  when the text of the field stays; this narrows D9 and H3, and I3 follows it. A
+  scan that finds the same attributes again (I3) is not a change.
+  The adapters compare `mask` by identity (A2, V2, N2), so a kind made inline on
+  every render clears the history on every render: make it once, outside the
+  component, like `tokens`.
+- K4. **Options belong to the kind.** With a kind as `mask`, a `tokens` or
+  `maskPlaceholder` that is not `undefined`, passed to `createMask` or
+  `update()`, throws `TypeError`; `undefined` removes the option as in D2, and
+  those left from an earlier pattern are dropped by the merge.
+- K5. **Not in this release:** a function as a mask, a function that chooses a
+  pattern, the index of the shown pattern on the state, a list or a regular
+  expression in attributes, kinds written by the page.
+
+### List of patterns
+
+`listMask(patterns, options?)`: `patterns` a non-empty array of pattern
+strings, `options` the `tokens` and `maskPlaceholder` of `compileMask`, applied
+to every pattern.
+
+- L1. **Compile.** An empty list, a value that is not a pattern string, an
+  invalid pattern, or a `maskPlaceholder` longer than one code point throws
+  `TypeError` (a longer guide fits one pattern only). A one-code-point guide
+  applies to every pattern (G1, G2 per pattern).
+- L2. **Shown pattern.** A pattern **holds** `raw` when `raw` is not longer
+  than its token slots and every character sits in a slot that accepts it
+  unchanged (a `transform` applies to new input only, P1). The shown pattern is
+  the first in list order that holds `raw`; it is derived from `raw` alone,
+  never stored. `formatted`, the guide and `complete` are those of the shown
+  pattern (S2, G3); `complete` means the shown pattern is full. Empty `raw`
+  gives `''`.
+- L3. **Reading into the list.** `i`, `j`, `head` and `tail` come from the state
+  and the shown pattern (S4); for a whole value they are `0`, `0`, `''`, `''`.
+  Every pattern that holds `head` reads the text for its slots from `i` with
+  the reader the rule names (R2 or R3; one code point and the data reader have
+  their own rules in L4 and L7). For the shown pattern the literals
+  left of the selection start are not matched again (R2); for another pattern
+  none of its literals before slot `i` count as matched. A pattern gives a
+  candidate with the longest `k ≥ 1` such that `head + read[0, k) + tail` is
+  held by some pattern of the list. Candidates rank:
+  1. **keeps the data**: every code point the reading pattern's tokens accept
+     was kept (what was dropped is only characters no token of that pattern
+     accepts), `k` is the whole read, and the result's shown pattern (L2) is the
+     pattern that read it; literals, the literals after the last slot included,
+     and guide characters count as taken;
+  2. more literals matched, counted only when the result's shown pattern is the
+     pattern that read it;
+  3. longer `k`;
+  4. only for the whole-value read of D4 (an edit the adapter could not
+     attribute), the pattern shown before the edit;
+  5. list order.
+
+  With no candidate an insertion is rejected (E2, the same object) and a whole
+  value reads as empty `raw`.
+- L4. **Insertion.** One code point (R1): the shown pattern is tried first, then
+  the others in list order, and the first candidate wins. Text (R3: paste,
+  drop, an insertion longer than one code point): the ranking of L3.
+- L5. **Removal.** E4 to E8 on the shown pattern. A removal E8 rejects there is
+  applied to `raw` and accepted when some pattern of the list holds the result;
+  otherwise it is rejected.
+- L6. **Caret.** When the shown pattern stays, E3 to E7 apply unchanged. When it
+  changes, the caret goes right after `raw[0, n)` in the new pattern, before any
+  literal that follows, where `n` is the raw index of the caret after the edit:
+  after the last inserted character for an insertion, at the first removed
+  character for a removal.
+- L7. **Whole values.** The text reader (`createState`, `setValue`, an initial
+  value, a form reset, a value written from outside, `format`) reads with R3,
+  the formatted reader (D4 when the field held characters, `unformat`, the
+  Angular validator in `formatted` mode) with R2, both ranked by L3. The data
+  reader (`createStateFromRaw`, `setRaw`, `update`) keeps a `raw` some pattern
+  holds as it is; otherwise every pattern reads it with R1 and the one that
+  keeps the most wins, then list order.
+- L8. **Ambiguous text.** Two raw values can show the same text
+  (`['040', '0000']`: typed `12` and typed `142` both show `142`). A reader
+  that sees the text only gets the reading L3 ranks first (here `12`, complete).
+  Free text can also fit several patterns in ways no ranking settles: with
+  `['+1 000', '00000']` the text `1234` reads as `+1 234`, complete, although
+  `00000` shows `1234` exactly.
+  This is an exception to the round trip of section 7 and to the agreement of
+  N15 with the field: validate the raw value when the difference matters.
+- L9. **Order is the page's.** The list is not sorted. A pattern is never shown
+  when an earlier one holds every raw value it can hold (`0000` before `000`);
+  the docs say so, the library does not detect it. Literals never choose a
+  pattern (S1): a mark that tells formats apart has to be a token (`+4E …` with
+  `E = /8/`, `+4N …` with `N = /9/`).
+
+### Regular expression
+
+`regexpMask({ accept, complete })`, both `RegExp`.
+
+- X1. **Compile.** Each expression is matched against the whole value: compiled
+  as `^(?:source)$` with its flags, `g` and `y` removed. The `m` flag and a
+  missing expression throw `TypeError`. A value with a lone surrogate is never
+  accepted, whatever the expression.
+- X2. **State.** `raw` is the accepted text, as typed; `formatted` is `raw`;
+  `complete` is `raw` not empty and matched by `complete`. Empty `raw` is always
+  allowed and never complete. Offsets are UTF-16 (S3), raw indexes count code
+  points (S4).
+- X3. **Insertion.** An empty text is rejected (E2). When `accept` matches
+  `head + text + tail`, the text is taken whole. Otherwise its code points are offered one at a time, and one is
+  kept when `head + kept + code point + tail` is matched by `accept`. Nothing
+  kept: rejected (E2), the same object. The caret goes after the last kept code
+  point (E3).
+- X4. **Removal.** E4, E6 and E7 with `formatted = raw`. A removal that leaves
+  `raw` empty is always accepted; another result `accept` does not match is
+  rejected (E8).
+- X5. **Whole values.** Every reader is X3 with `head` and `tail` empty: the
+  value whole when `accept` matches it, otherwise filtered. `format` and
+  `unformat` give the result.
+- X6. **The page's part.** `accept` has to match every value a user passes
+  through, not only the final one, and the values `complete` matches; the
+  library checks neither. Nothing is inserted: a separator the expression
+  requires is typed by the user, and a code point that does not fit is dropped
+  while the rest of the text is still offered (X3): with
+  `accept: /\d{0,5}(-\d{0,4})?/` a pasted `123456789` keeps `12345` and a
+  pasted `123456-7890` keeps `12345-7890`.
+
+### Engine and adapters
+
+- K6. The pure API takes a kind wherever it takes a mask: `createState`,
+  `createStateFromRaw`, `applyEdit`, `format`, `unformat`. `compileMask` still
+  compiles one pattern; given a kind it checks K1 and K4 and returns the kind,
+  so code that compiles whatever `mask` holds needs no branch. Nothing else is
+  exported for kinds.
+- K7. The DOM adapter, the declarative layer and the React, Vue and Angular
+  adapters reach a kind only through the operations of K1; a pattern string is
+  compiled as before. Where an adapter takes a bare pattern string (Angular
+  `cInputMask` and its validator, the Vue directive), it takes a bare kind too.
+  When D4 reads a whole value into a kind, and when an edit begins on a value
+  written from outside (D11), the caret goes after the raw characters the
+  winning reading took from the text left of the element's caret; the part left
+  of the caret is not read on its own. `sync()` places the caret as for a
+  pattern.
+- K8. The Angular validator (N15) takes a kind; its error carries the mask as
+  given. A list: in `raw` mode the value passes when some pattern holds it and
+  its shown pattern is full. In `formatted` mode, as in N15, a value its reading
+  by L7 shows exactly passes when that reading is complete, and any other value
+  passes as bare characters some pattern holds and fills. A
+  regular expression: a value passes, in either mode, when `accept` takes it
+  whole and `complete` matches it; a value the filter of X3 would change fails.
+- K9. Screen readers, measured once with VoiceOver on macOS 14 (Chromium 161,
+  Safari 17.6): when a list switches patterns, Chromium reads the value from the
+  first changed character (`.345.678/9012`) and Safari the typed character and
+  the last group (`2`, `9012`), or the whole value after Backspace; nothing says
+  that the format changed. A character a regular expression drops is silent in
+  Chromium, and Safari reads it with the value. The library announces nothing
+  (D9a). Not measured: paste, NVDA, JAWS, TalkBack, iOS.
