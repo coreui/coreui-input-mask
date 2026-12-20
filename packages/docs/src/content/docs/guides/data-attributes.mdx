@@ -28,8 +28,12 @@ package.
 | `data-coreui-input-mask` | `mask` |
 | `data-coreui-input-mask-placeholder` | `maskPlaceholder` |
 
-Both are read as written, spaces included. Custom tokens are not read from
-attributes; use `createMask`.
+Both are read as written, spaces included. Custom tokens, a list of patterns
+and a regular expression are not read from attributes; set them with
+`createMask` (see [Lists & regular expressions](/guides/lists/)). Leave the
+attribute off a field you mask that way: when a scan masked the field first, a
+later `createMask` updates that mask and the next scan applies the attribute
+again.
 
 ## Reading a field
 

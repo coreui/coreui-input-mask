@@ -16,6 +16,8 @@
   pages:
     - title: Patterns & tokens
       to: /guides/patterns/
+    - title: Lists & regular expressions
+      to: /guides/lists/
     - title: Placeholder
       to: /guides/placeholder/
     - title: Editing
