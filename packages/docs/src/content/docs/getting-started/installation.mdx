@@ -30,6 +30,11 @@ Replace `VERSION` with the release you use. `dist/coreui-input-mask.esm.min.js`
 is the same file as one ES module for `<script type="module">`. See
 [Data attributes](/guides/data-attributes/).
 
+`numberMask` is not in that file. Load `dist/coreui-input-mask-number.min.js`
+next to it, before or after, for the global `CoreUIInputMaskNumber`, or
+`dist/coreui-input-mask-number.esm.min.js` as a module. See
+[Numbers & currency](/guides/numbers/).
+
 ## Size
 
 The budgets, in bytes gzip:
@@ -38,8 +43,10 @@ The budgets, in bytes gzip:
 | --- | --- |
 | `format` + `unformat` | 3,000 |
 | `createMask` | 6,000 |
-| `dist/coreui-input-mask.min.js` | 6,000 |
-| `dist/coreui-input-mask.esm.min.js` | 6,000 |
+| `dist/coreui-input-mask.min.js` | 7,500 |
+| `dist/coreui-input-mask.esm.min.js` | 7,500 |
+| `dist/coreui-input-mask-number.min.js` | 5,000 |
+| `dist/coreui-input-mask-number.esm.min.js` | 5,000 |
 
 `npm run size` in `packages/input-mask` prints the current sizes and fails when
 one is over its budget.

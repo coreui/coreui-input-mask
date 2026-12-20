@@ -5,7 +5,7 @@
       "name": "complete",
       "type": "Signal<boolean>",
       "default": null,
-      "description": "`true` when every slot is filled; `false` while the field has no mask.",
+      "description": "`true` when the value is finished (every slot filled, or a number within `min` and `max`); `false` while the field has no mask.",
       "since": null,
       "deprecated": null
     },
@@ -21,7 +21,7 @@
       "name": "raw",
       "type": "Signal<string>",
       "default": null,
-      "description": "The characters in the slots, without literals; empty while the field has no mask.",
+      "description": "The value without literals (the characters in the slots, or the decimal string of a number); empty while the field has no mask.",
       "since": null,
       "deprecated": null
     }
