@@ -255,6 +255,40 @@ describe('automatic start', () => {
     expect(input.value).toBe('12')
   })
 
+  it('I7 loads numberMask from its own file, which works with the main file in either order', async () => {
+    for (const files of [
+      ['coreui-input-mask.min.js', 'coreui-input-mask-number.min.js'],
+      ['coreui-input-mask-number.min.js', 'coreui-input-mask.min.js']
+    ]) {
+      const page = await frame(`<!doctype html>${files.map(file => `<script src="/dist/${file}"></script>`).join('')}
+        <input>
+        <script>
+          CoreUIInputMask.createMask(document.querySelector('input'), {
+            mask: CoreUIInputMaskNumber.numberMask({ locale: 'pl-PL', currency: 'PLN' })
+          }).setValue('12345,5')
+        </script>`)
+      const numbers = (page as unknown as { CoreUIInputMaskNumber: Record<string, unknown> }).CoreUIInputMaskNumber
+
+      expect(page.document.querySelector('input')!.value, files.join(' ')).toBe('12\u{A0}345,5\u{A0}zł')
+      expect(Object.keys(numbers)).toEqual(['numberMask'])
+      expect(Object.keys(page.CoreUIInputMask!)).not.toContain('numberMask')
+    }
+  })
+
+  it('I7 loads numberMask from its own module next to the main module', async () => {
+    const page = await frame(`<!doctype html><input>
+      <script type="module">
+        import { createMask } from '/dist/coreui-input-mask.esm.min.js'
+        import { numberMask } from '/dist/coreui-input-mask-number.esm.min.js'
+
+        createMask(document.querySelector('input'), { mask: numberMask() }).setValue('1234.5')
+        window.done = true
+      </script>`)
+
+    await expect.poll(() => (page as unknown as { done?: boolean }).done).toBe(true)
+    expect(page.document.querySelector('input')!.value).toBe('1,234.5')
+  })
+
   it('I7 starts from a deferred script, an async script and a module script', async () => {
     for (const script of [
       '<script defer src="/dist/coreui-input-mask.min.js"></script>',

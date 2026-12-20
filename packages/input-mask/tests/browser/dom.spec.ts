@@ -768,6 +768,76 @@ describe('writes from outside', () => {
     expect(caret(input)).toEqual([6, 6])
   })
 
+  it('D11 masks a digit typed after a written placeholder guide that reads as empty', async () => {
+    const { input, mask } = setup({ mask: '00/00/0000', maskPlaceholder: 'dd/mm/yyyy' })
+
+    input.focus()
+    input.value = 'dd/mm/yyyy'
+    input.setSelectionRange(10, 10)
+    await userEvent.keyboard('1')
+
+    expect([input.value, mask.raw]).toEqual(['1d/mm/yyyy', '1'])
+  })
+
+  it('D11 attributes a paste into a written placeholder guide', async () => {
+    const { input, other, mask } = setup({ mask: '00/00/0000', maskPlaceholder: 'dd/mm/yyyy' })
+
+    other.value = '31/12/2026'
+    other.focus()
+    other.select()
+    await userEvent.copy()
+    input.focus()
+    input.value = 'dd/mm/yyyy'
+    input.setSelectionRange(9, 9)
+    await userEvent.paste()
+
+    expect([input.value, mask.raw]).toEqual(['31/12/2026', '31122026'])
+  })
+
+  it('D11 refuses a letter typed over a written placeholder guide', async () => {
+    const { input, mask } = setup({ mask: '00/00/0000', maskPlaceholder: 'dd/mm/yyyy' })
+
+    input.focus()
+    input.value = 'dd/mm/yyyy'
+    input.setSelectionRange(0, 10)
+    await userEvent.keyboard('x')
+
+    expect([input.value, mask.raw]).toEqual(['', ''])
+  })
+
+  it('D11 reads a digit typed into written literals as data, not as the literal it matches', async () => {
+    const { input, mask } = setup()
+
+    input.focus()
+    input.value = '+48'
+    input.setSelectionRange(1, 1)
+    await userEvent.keyboard('8')
+
+    expect([input.value, mask.raw]).toEqual(['+48 8', '8'])
+  })
+
+  it('D11 deletes written literals without reading the rest as data', async () => {
+    const { input, mask } = setup()
+
+    input.focus()
+    input.value = '+48'
+    input.setSelectionRange(0, 0)
+    await userEvent.keyboard('{Delete}')
+
+    expect([input.value, mask.raw]).toEqual(['', ''])
+  })
+
+  it('D11 attributes a digit typed after written literals that read as empty', async () => {
+    const { input, mask } = setup()
+
+    input.focus()
+    input.value = '+'
+    input.setSelectionRange(1, 1)
+    await userEvent.keyboard('4')
+
+    expect([input.value, mask.raw]).toEqual(['+48 4', '4'])
+  })
+
   it('D4 formats a value that arrives with an input event and no beforeinput', () => {
     const { input, changes } = setup()
 

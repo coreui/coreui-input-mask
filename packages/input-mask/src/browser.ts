@@ -1,3 +1,6 @@
 import './auto.ts'
 
-export * from './index.ts'
+export {
+ applyEdit, compileMask, createMask, createState, createStateFromRaw, format, getInputMask, initInputMasks, listMask,
+ regexpMask, unformat
+} from './index.ts'

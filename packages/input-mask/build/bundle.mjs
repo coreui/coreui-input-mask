@@ -3,7 +3,6 @@ import { buildSync } from 'esbuild'
 
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'))
 const common = {
-  entryPoints: ['src/browser.ts'],
   banner: { js: `/*! CoreUI Input Mask v${version} | MIT License | https://coreui.io */` },
   bundle: true,
   minify: true,
@@ -11,10 +10,21 @@ const common = {
   target: 'es2022'
 }
 
-buildSync({
-  ...common,
-  format: 'iife',
-  globalName: 'CoreUIInputMask',
-  outfile: 'dist/coreui-input-mask.min.js'
-})
-buildSync({ ...common, format: 'esm', outfile: 'dist/coreui-input-mask.esm.min.js' })
+for (const [entry, globalName, name] of [
+  ['src/browser.ts', 'CoreUIInputMask', 'coreui-input-mask'],
+  ['src/browser-number.ts', 'CoreUIInputMaskNumber', 'coreui-input-mask-number']
+]) {
+  buildSync({
+    ...common,
+    entryPoints: [entry],
+    format: 'iife',
+    globalName,
+    outfile: `dist/${name}.min.js`
+  })
+  buildSync({
+    ...common,
+    entryPoints: [entry],
+    format: 'esm',
+    outfile: `dist/${name}.esm.min.js`
+  })
+}
