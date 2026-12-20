@@ -243,6 +243,8 @@ describe('automatic start', () => {
       'format',
       'getInputMask',
       'initInputMasks',
+      'listMask',
+      'regexpMask',
       'unformat'
     ])
     expect((api.getInputMask as typeof getInputMask)(input)!.raw).toBe('12')

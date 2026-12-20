@@ -1,18 +1,19 @@
 import type { AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms'
 import { compileMask, createStateFromRaw, unformat } from '@coreui/input-mask'
-import type { InputMaskConfig, InputMaskModel } from './input-mask.directive.ts'
+import type { MaskKind } from '@coreui/input-mask'
+import { type InputMaskConfig, type InputMaskModel, isBareMask } from './input-mask.directive.ts'
 
 /**
  * Creates a validator that fails while the control holds a value that does not fill the mask. An empty value passes.
- * @param config The pattern, or the pattern with `tokens` and `maskPlaceholder`, as given to the directive.
+ * @param config The pattern, a kind, or either with options, as given to the directive.
  * @param model What the control holds, as `cInputMaskModel` of the directive.
  * @returns A validator that reports `{ inputMask: { mask, value } }`.
  */
 export function inputMaskValidator(
-  config: InputMaskConfig | string | null,
+  config: InputMaskConfig | MaskKind | string | null,
   model: InputMaskModel = 'raw'
 ): ValidatorFn {
-  const { mask: pattern, ...options } = typeof config === 'string' ? { mask: config } : { ...config }
+  const { mask: pattern, ...options } = isBareMask(config) ? { mask: config } : { ...config }
 
   if (!pattern) {
     return () => null

@@ -8,26 +8,39 @@ const BUDGETS = {
     "import { format, unformat } from './src/index.ts'; export { format, unformat }",
     3000
   ],
-  createMask: ["import { createMask } from './src/index.ts'; export { createMask }", 6000]
+  createMask: ["import { createMask } from './src/index.ts'; export { createMask }", 6000],
+  listMask: ["import { listMask } from './src/index.ts'; export { listMask }", 3500],
+  regexpMask: ["import { regexpMask } from './src/index.ts'; export { regexpMask }", 2000]
 }
-const FILES = { 'dist/coreui-input-mask.min.js': 6000, 'dist/coreui-input-mask.esm.min.js': 6000 }
+const KIND_MODULES = { listMask: 'src/list.ts', regexpMask: 'src/regexp.ts' }
+const WITHOUT_KINDS = new Set(['format + unformat', 'createMask'])
+const FILES = { 'dist/coreui-input-mask.min.js': 7500, 'dist/coreui-input-mask.esm.min.js': 7500 }
 
 let failed = false
 
 for (const [name, [contents, budget]] of Object.entries(BUDGETS)) {
-  const [{ contents: bytes }] = buildSync({
+  const { outputFiles, metafile } = buildSync({
     stdin: { contents, resolveDir: process.cwd(), loader: 'ts' },
     bundle: true,
     minify: true,
+    metafile: true,
     write: false,
     format: 'esm',
     target: 'es2022'
-  }).outputFiles
+  })
+  const [{ contents: bytes }] = outputFiles
   const gzip = gzipSync(bytes, { level: 9 }).length
+  const [output] = Object.values(metafile.outputs)
+  const kinds = WITHOUT_KINDS.has(name) ?
+    Object.entries(KIND_MODULES)
+      .filter(([, module]) => (output.inputs[module]?.bytesInOutput ?? 0) > 0)
+      .map(([kind]) => kind) :
+    []
 
-  failed ||= gzip > budget
+  failed ||= gzip > budget || kinds.length > 0
   console.log(
-    `${name}: ${bytes.length} B min, ${gzip} B gzip, ${brotliCompressSync(bytes).length} B brotli (budget ${budget} B gzip)`
+    `${name}: ${bytes.length} B min, ${gzip} B gzip, ${brotliCompressSync(bytes).length} B brotli (budget ${budget} B gzip)${
+      kinds.length > 0 ? `, carries the code of ${kinds.join(' and ')}` : ''}`
   )
 }
 

@@ -23,6 +23,7 @@ import {
 } from '@angular/forms'
 import {
   type InputMask,
+  type MaskKind,
   type MaskOptions,
   type MaskState,
   compileMask,
@@ -31,7 +32,7 @@ import {
   createStateFromRaw
 } from '@coreui/input-mask'
 
-export type InputMaskConfig = MaskOptions & { mask: string }
+export type InputMaskConfig = MaskOptions & { mask: string | MaskKind }
 export type InputMaskModel = 'formatted' | 'raw'
 export type InputMaskReject = { text: string; state: MaskState }
 
@@ -39,8 +40,11 @@ type Applied = Partial<InputMaskConfig>
 
 const TYPES = new Set(['text', 'tel', 'search', 'url', 'password'])
 
-const applied = (value: InputMaskConfig | string | null | undefined): Applied =>
-  typeof value === 'string' ?
+export const isBareMask = (value: unknown): value is string | MaskKind =>
+  typeof value === 'string' || (typeof value === 'object' && value !== null && 'version' in value)
+
+const applied = (value: InputMaskConfig | MaskKind | string | null | undefined): Applied =>
+  isBareMask(value) ?
     { mask: value, tokens: undefined, maskPlaceholder: undefined } :
     { mask: value?.mask, tokens: value?.tokens, maskPlaceholder: value?.maskPlaceholder }
 
@@ -66,9 +70,9 @@ const same = (a: Applied, b: Applied) =>
 })
 export class InputMaskDirective implements ControlValueAccessor, DoCheck, OnDestroy {
   /**
-   * The pattern, or the pattern with `tokens` and `maskPlaceholder`. An empty value removes the mask.
+   * The pattern, a kind made by `listMask` or `regexpMask`, or either with options (`tokens` and `maskPlaceholder` for a pattern only). An empty value removes the mask.
    */
-  readonly cInputMask = input<InputMaskConfig | string | null>()
+  readonly cInputMask = input<InputMaskConfig | MaskKind | string | null>()
   /**
    * What the form control holds: the characters in the slots, or the text of the field.
    */

@@ -21,7 +21,7 @@ import {
 } from '@angular/forms'
 import { FormField, form, maxLength } from '@angular/forms/signals'
 import { FormControlDirective } from '@coreui/angular'
-import { type MaskState } from '@coreui/input-mask'
+import { type MaskKind, type MaskState, listMask } from '@coreui/input-mask'
 import {
  afterEach, describe, expect, it
 } from 'vitest'
@@ -34,6 +34,7 @@ import {
 } from '../../src/index.ts'
 
 const PHONE = '+48 000 000 000'
+const TAX = listMask(['000.000.000-00', '00.000.000/0000-00'])
 let fixture: ComponentFixture<unknown> | undefined
 
 const mount = async <T>(component: Type<T>, providers: Array<EnvironmentProviders | Provider> = []) => {
@@ -96,7 +97,7 @@ class Plain {
 })
 class Reactive {
   readonly control = new FormControl('', { nonNullable: true })
-  readonly mask = signal<InputMaskConfig | string | null>(PHONE)
+  readonly mask = signal<InputMaskConfig | MaskKind | string | null>(PHONE)
   readonly model = signal<'formatted' | 'raw'>('formatted')
 }
 
@@ -148,6 +149,16 @@ describe.each([
       '123456789',
       false
     ])
+  })
+
+  it('K7 takes a kind in cInputMask and gives the control the text of the shown pattern', async () => {
+    const { component, field, fixture: created } = await mount(Reactive, [detection])
+
+    component.mask.set(TAX)
+    created.detectChanges()
+    await type(field, '123456789012')
+
+    expect([field.value, component.control.value]).toEqual(['12.345.678/9012', '12.345.678/9012'])
   })
 
   it('N4 gives the control the formatted text on each edit and nothing for a rejected one', async () => {

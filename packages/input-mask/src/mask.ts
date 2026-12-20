@@ -1,3 +1,5 @@
+import { type MaskKind, checkKind } from './kind.ts'
+
 /**
  * What one token character accepts: a pattern, or a pattern tested after `transform`.
  */
@@ -22,6 +24,7 @@ export type Token = {
 }
 
 export type Mask = {
+  readonly type: 'pattern'
   readonly pattern: string
   readonly tokens: readonly Token[]
   readonly suffix: string
@@ -36,6 +39,10 @@ const DEFAULT_TOKENS: Record<string, TokenDefinition> = {
 const LONE_SURROGATE = /^[\uD800-\uDFFF]$/
 
 export const accept = (token: Token, char: string): string | undefined => {
+  if (LONE_SURROGATE.test(char)) {
+    return undefined
+  }
+
   const result = token.transform ? token.transform(char) : char
 
   return [...result].length === 1 && !LONE_SURROGATE.test(result) && token.test.test(result) ?
@@ -46,13 +53,27 @@ export const accept = (token: Token, char: string): string | undefined => {
 const stateless = (test: RegExp) => new RegExp(test.source, test.flags.replace(/[gy]/g, ''))
 
 /**
- * Compiles a pattern once for the functions that take a mask.
- * @param pattern The pattern.
- * @param options `tokens` and `maskPlaceholder`.
- * @returns The compiled mask.
- * @throws {TypeError} For an invalid pattern or placeholder.
+ * Compiles a pattern once for the functions that take a mask. A kind made by `listMask` or `regexpMask` is checked and returned as it is.
+ * @param pattern The pattern, or a kind.
+ * @param options `tokens` and `maskPlaceholder`; a kind takes them in its own factory.
+ * @returns The compiled mask, or the kind.
+ * @throws {TypeError} For an invalid pattern or placeholder, a kind this version does not run, or options given with a kind.
  */
-export function compileMask(pattern: string, options: MaskOptions = {}): Mask {
+export function compileMask(pattern: string, options?: MaskOptions): Mask
+export function compileMask(pattern: string | MaskKind, options?: MaskOptions): Mask | MaskKind
+export function compileMask(pattern: string | MaskKind, options: MaskOptions = {}): Mask | MaskKind {
+  return typeof pattern === 'string' ? compilePattern(pattern, options) : passKind(pattern, options)
+}
+
+const passKind = (kind: unknown, options: MaskOptions) => {
+  if (options.tokens !== undefined || options.maskPlaceholder !== undefined) {
+    throw new TypeError('Input mask kind takes tokens and maskPlaceholder in its own factory.')
+  }
+
+  return checkKind(kind)
+}
+
+function compilePattern(pattern: string, options: MaskOptions): Mask {
   const definitions = { ...DEFAULT_TOKENS, ...options.tokens }
   const tokens: Token[] = []
   const guide = [...(options.maskPlaceholder ?? '')]
@@ -113,9 +134,11 @@ export function compileMask(pattern: string, options: MaskOptions = {}): Mask {
     throw new TypeError(`Input mask "${pattern}" has no editable character.`)
   }
 
-  return { pattern, tokens, suffix: literals.join('') }
+  return {
+ type: 'pattern', pattern, tokens, suffix: literals.join('')
+}
 }
 
-export function resolveMask(mask: Mask | string): Mask {
+export function resolveMask(mask: Mask | MaskKind | string): Mask | MaskKind {
   return typeof mask === 'string' ? compileMask(mask) : mask
 }

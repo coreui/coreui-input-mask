@@ -1,5 +1,5 @@
 import { CFormInput } from '@coreui/react'
-import type { MaskState } from '@coreui/input-mask'
+import { type MaskState, listMask } from '@coreui/input-mask'
 import {
   type ReactNode,
   StrictMode,
@@ -18,6 +18,7 @@ import { cdp, server, userEvent } from 'vitest/browser'
 import { type UseInputMaskOptions, useInputMask } from '../../src/index.ts'
 
 const PHONE = '+48 000 000 000'
+const TAX = listMask(['000.000.000-00', '00.000.000/0000-00'])
 let root: Root | undefined
 
 const render = (ui: ReactNode) => {
@@ -52,6 +53,16 @@ afterEach(() => {
 })
 
 describe('useInputMask', () => {
+  it('K7 takes a kind made once outside the component as mask', async () => {
+    const input = render(<Field mask={TAX} defaultValue="11222333000181" />)
+
+    expect(input.value).toBe('11.222.333/0001-81')
+
+    await type(input, '{Backspace}{Backspace}{Backspace}')
+
+    expect(input.value).toBe('112.223.330-00')
+  })
+
   it('A1 masks the input its ref is put on and formats the default value', async () => {
     const input = render(<Field mask={PHONE} defaultValue="123" />)
 

@@ -1,3 +1,4 @@
+import { type MaskKind, checkKind } from './kind.ts'
 import { type Mask, accept, resolveMask } from './mask.ts'
 
 export type SelectionDirection = 'forward' | 'backward' | 'none'
@@ -22,8 +23,11 @@ export type Edit =
   | { type: 'deleteForward' }
   | { type: 'select'; start: number; end: number; direction?: SelectionDirection }
 
-export function readData(mask: Mask, text: string, from = 0): string[] {
+export type ReadEvent = (kind: 'data' | 'drop' | 'guide' | 'literal' | 'end', offset: number) => void
+
+export function readData(mask: Mask, text: string, from = 0, on?: ReadEvent): string[] {
   const chars: string[] = []
+  let offset = 0
 
   for (const char of text) {
     const token = mask.tokens[from + chars.length]
@@ -37,14 +41,26 @@ export function readData(mask: Mask, text: string, from = 0): string[] {
     if (accepted !== undefined) {
       chars.push(accepted)
     }
+
+    on?.(accepted === undefined ? 'drop' : 'data', offset)
+    offset += char.length
   }
+
+  on?.('end', offset)
 
   return chars
 }
 
-export function readFormatted(mask: Mask, text: string, from = 0, literal = 0): string[] {
+export function readFormatted(
+  mask: Mask,
+  text: string,
+  from = 0,
+  literal = 0,
+  on?: ReadEvent
+): string[] {
   const chars: string[] = []
   let position = from
+  let offset = 0
 
   for (const char of text) {
     const token = mask.tokens[position]
@@ -55,37 +71,47 @@ export function readFormatted(mask: Mask, text: string, from = 0, literal = 0): 
 
     const match = token.before.indexOf(char, literal)
 
-    if (match !== -1) {
+    if (match === -1) {
+      const guide = char === token.placeholder
+      const accepted = guide ? undefined : accept(mask.tokens[from + chars.length]!, char)
+
+      if (accepted !== undefined) {
+        chars.push(accepted)
+      }
+
+      if (accepted !== undefined || guide) {
+        position++
+        literal = 0
+      }
+
+      on?.(accepted === undefined ? (guide ? 'guide' : 'drop') : 'data', offset)
+    } else {
       literal = match + 1
-      continue
+      on?.('literal', offset)
     }
 
-    const accepted =
-      char === token.placeholder ? undefined : accept(mask.tokens[from + chars.length]!, char)
-
-    if (accepted !== undefined) {
-      chars.push(accepted)
-    }
-
-    if (accepted !== undefined || char === token.placeholder) {
-      position++
-      literal = 0
-    }
+    offset += char.length
   }
+
+  on?.('end', offset)
 
   return chars
 }
 
-export function readText(mask: Mask, text: string, from = 0, literal = 0): string[] {
+export function readText(mask: Mask, text: string, from = 0, literal = 0, on?: ReadEvent): string[] {
   const data = readData(mask, text, from)
 
-  return data.length === [...text].length ? data : readFormatted(mask, text, from, literal)
+  if (data.length !== [...text].length) {
+    return readFormatted(mask, text, from, literal, on)
+  }
+
+  return on ? readData(mask, text, from, on) : data
 }
 
-const wholeOffset = (text: string, offset: number) =>
+export const wholeOffset = (text: string, offset: number) =>
   offset > 0 && offset < text.length && text.codePointAt(offset - 1)! > 0xFFFF ? offset - 1 : offset
 
-const fits = (mask: Mask, chars: readonly string[], from: number) =>
+export const fits = (mask: Mask, chars: readonly string[], from: number) =>
   chars.every((char, index) => {
     const token = mask.tokens[from + index]
 
@@ -114,7 +140,7 @@ const formatChars = (mask: Mask, chars: readonly string[]) => {
   return formatted
 }
 
-const offsetOf = (mask: Mask, chars: readonly string[], index: number) => {
+export const offsetOf = (mask: Mask, chars: readonly string[], index: number) => {
   let offset = 0
 
   for (let i = 0; i < index; i++) {
@@ -124,7 +150,7 @@ const offsetOf = (mask: Mask, chars: readonly string[], index: number) => {
   return index < chars.length ? offset + mask.tokens[index]!.before.join('').length : offset
 }
 
-export function rawIndex(mask: Mask, raw: string, offset: number): number {
+export function patternRawIndex(mask: Mask, raw: string, offset: number): number {
   let end = 0
   let index = 0
 
@@ -149,7 +175,10 @@ const filledLength = (mask: Mask, chars: readonly string[], formatted: string) =
     offsetOf(mask, chars, last) + chars[last]!.length
 }
 
-const build = (
+export const offsetValue = (offset: unknown) =>
+  typeof offset === 'number' && !Number.isNaN(offset) ? offset : 0
+
+export const build = (
   mask: Mask,
   chars: readonly string[],
   start: number,
@@ -158,17 +187,23 @@ const build = (
 ): MaskState => {
   const formatted = formatChars(mask, chars)
   const limit = filledLength(mask, chars, formatted)
-  const clamp = (offset: number) => Math.max(0, Math.min(offset || 0, limit))
+  const clamp = (offset: number) => Math.max(0, Math.min(offsetValue(offset), limit))
+  const [from, to] = [clamp(start), clamp(end)]
 
   return {
     raw: chars.join(''),
     formatted,
-    selection: { start: clamp(start), end: clamp(end), direction },
+    selection: { start: Math.min(from, to), end: Math.max(from, to), direction },
     complete: chars.length === mask.tokens.length
   }
 }
 
-const createFrom = (read: typeof readData, mask: Mask, text: string, caret?: number): MaskState => {
+const createFrom = (
+  read: (mask: Mask, text: string) => string[],
+  mask: Mask,
+  text: string,
+  caret?: number
+): MaskState => {
   const chars = read(mask, text)
 
   if (caret === undefined) {
@@ -184,32 +219,17 @@ const createFrom = (read: typeof readData, mask: Mask, text: string, caret?: num
   )
 }
 
-/**
- * Reads text into a mask the way the field reads pasted text.
- * @param mask A compiled mask.
- * @param text Formatted text, or the characters of the slots.
- * @param caret The caret offset in `text`; the end when omitted.
- * @returns The state of the text.
- */
-export function createState(mask: Mask, text = '', caret?: number): MaskState {
+const patternState = (mask: Mask, text = '', caret?: number): MaskState => {
   const value = `${text ?? ''}`
   const isData = readData(mask, value).length === [...value].length
 
   return createFrom(isData ? readData : readFormatted, mask, value, caret)
 }
 
-export function createStateFromFormatted(mask: Mask, text: string, caret?: number): MaskState {
-  return createFrom(readFormatted, mask, `${text ?? ''}`, caret)
-}
+const patternFormatted = (mask: Mask, text: string, caret?: number): MaskState =>
+  createFrom(readFormatted, mask, `${text ?? ''}`, caret)
 
-/**
- * Reads a raw value into a mask.
- * @param mask A compiled mask.
- * @param raw The characters of the slots, without literals.
- * @param selection The selection to keep; the end of the value when omitted.
- * @returns The state of the raw value.
- */
-export function createStateFromRaw(mask: Mask, raw: string, selection?: MaskSelection): MaskState {
+const patternRaw = (mask: Mask, raw: string, selection?: MaskSelection): MaskState => {
   const chars = readData(mask, `${raw ?? ''}`)
 
   return selection ?
@@ -224,13 +244,7 @@ const select = (
   end: number,
   direction: SelectionDirection
 ) => {
-  const next = build(
-    mask,
-    [...state.raw],
-    Math.min(start || 0, end || 0),
-    Math.max(start || 0, end || 0),
-    direction
-  )
+  const next = build(mask, [...state.raw], offsetValue(start), offsetValue(end), direction)
   const current = state.selection
 
   return next.selection.start === current.start &&
@@ -240,14 +254,7 @@ const select = (
     next
 }
 
-/**
- * Applies one edit to a state, as the field does: `insert` and `paste` with `text`, `deleteBackward`, `deleteForward`, or `select` with `start` and `end`.
- * @param mask A compiled mask.
- * @param state The state before the edit.
- * @param edit `insert`, `paste`, `deleteBackward`, `deleteForward` or `select`.
- * @returns The state after the edit; the same state when the mask refuses it.
- */
-export function applyEdit(mask: Mask, state: MaskState, edit: Edit): MaskState {
+export const patternEdit = (mask: Mask, state: MaskState, edit: Edit): MaskState => {
   if (edit.type === 'select') {
     return select(mask, state, edit.start, edit.end, edit.direction ?? 'none')
   }
@@ -255,8 +262,8 @@ export function applyEdit(mask: Mask, state: MaskState, edit: Edit): MaskState {
   const chars = [...state.raw]
   const start = wholeOffset(state.formatted, state.selection.start)
   const end = wholeOffset(state.formatted, state.selection.end)
-  const i = rawIndex(mask, state.raw, start)
-  const j = rawIndex(mask, state.raw, end)
+  const i = patternRawIndex(mask, state.raw, start)
+  const j = patternRawIndex(mask, state.raw, end)
   const head = chars.slice(0, i)
 
   if (edit.type === 'insert' || edit.type === 'paste') {
@@ -294,24 +301,92 @@ export function applyEdit(mask: Mask, state: MaskState, edit: Edit): MaskState {
   return i === chars.length ? state : remove(i, i + 1, start)
 }
 
+const kindOf = (mask: Mask | MaskKind): MaskKind | undefined =>
+  mask.type === 'pattern' ? undefined : checkKind(mask)
+
+/**
+ * Reads text into a mask the way the field reads pasted text.
+ * @param mask A compiled mask, or a kind made by `listMask` or `regexpMask`.
+ * @param text Formatted text, or the characters of the slots.
+ * @param caret The caret offset in `text`; the end when omitted.
+ * @returns The state of the text.
+ */
+export function createState(mask: Mask | MaskKind, text = '', caret?: number): MaskState {
+  const kind = kindOf(mask)
+
+  return kind ? kind.createState(`${text ?? ''}`, caret) : patternState(mask as Mask, text, caret)
+}
+
+export function createStateFromFormatted(
+  mask: Mask | MaskKind,
+  text: string,
+  caret?: number,
+  previous?: MaskState
+): MaskState {
+  const kind = kindOf(mask)
+
+  return kind ?
+    kind.createStateFromFormatted(`${text ?? ''}`, caret, previous) :
+    patternFormatted(mask as Mask, text, caret)
+}
+
+/**
+ * Reads a raw value into a mask.
+ * @param mask A compiled mask, or a kind made by `listMask` or `regexpMask`.
+ * @param raw The characters of the slots, without literals.
+ * @param selection The selection to keep; the end of the value when omitted.
+ * @returns The state of the raw value.
+ */
+export function createStateFromRaw(
+  mask: Mask | MaskKind,
+  raw: string,
+  selection?: MaskSelection
+): MaskState {
+  const kind = kindOf(mask)
+
+  return kind ? kind.createStateFromRaw(`${raw ?? ''}`, selection) : patternRaw(mask as Mask, raw, selection)
+}
+
+/**
+ * Applies one edit to a state, as the field does: `insert` and `paste` with `text`, `deleteBackward`, `deleteForward`, or `select` with `start` and `end`.
+ * @param mask A compiled mask, or a kind made by `listMask` or `regexpMask`.
+ * @param state The state before the edit.
+ * @param edit `insert`, `paste`, `deleteBackward`, `deleteForward` or `select`.
+ * @returns The state after the edit; the same state when the mask refuses it.
+ */
+export function applyEdit(mask: Mask | MaskKind, state: MaskState, edit: Edit): MaskState {
+  const kind = kindOf(mask)
+
+  return kind ? kind.applyEdit(state, edit) : patternEdit(mask as Mask, state, edit)
+}
+
+export function rawIndex(mask: Mask | MaskKind, raw: string, offset: number): number {
+  const kind = kindOf(mask)
+
+  return kind ? kind.rawIndex(raw, offset) : patternRawIndex(mask as Mask, raw, offset)
+}
+
 /**
  * Formats text with a mask, without a DOM.
  * @param text Formatted text, or the characters of the slots.
- * @param mask A pattern or a compiled mask.
+ * @param mask A pattern, a compiled mask or a kind.
  * @returns The text the field would show.
  */
-export function format(text: string, mask: Mask | string): string {
+export function format(text: string, mask: Mask | MaskKind | string): string {
   return createState(resolveMask(mask), text).formatted
 }
 
 /**
  * Reads the raw value of formatted text, without a DOM.
  * @param text Formatted text.
- * @param mask A pattern or a compiled mask.
+ * @param mask A pattern, a compiled mask or a kind.
  * @returns The characters of the slots, without literals.
  */
-export function unformat(text: string, mask: Mask | string): string {
+export function unformat(text: string, mask: Mask | MaskKind | string): string {
   const compiled = resolveMask(mask)
+  const kind = kindOf(compiled)
 
-  return readFormatted(compiled, `${text ?? ''}`).join('')
+  return kind ?
+    kind.createStateFromFormatted(`${text ?? ''}`).raw :
+    readFormatted(compiled as Mask, `${text ?? ''}`).join('')
 }
