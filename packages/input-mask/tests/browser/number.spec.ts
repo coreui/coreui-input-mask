@@ -186,6 +186,30 @@ describe('number in a field', () => {
     await type(input, '5', 4)
     expect([input.value, mask.raw]).toEqual(['12,345', '12345'])
   })
+
+  it('D11 M18 removes only a written separator the mask does not show, and a digit with one it shows', async () => {
+    const polish = numberMask({ locale: 'pl-PL', maximumFractionDigits: 2 })
+    const cases: Array<[InputMaskOptions['mask'], string, number, string, string, string, number]> = [
+      [numberMask(), '1 234', 2, '{Backspace}', '1,234', '1234', 1],
+      [numberMask(), '1 234', 1, '{Delete}', '1,234', '1234', 1],
+      [numberMask(), '1234 ', 5, '{Backspace}', '1,234', '1234', 5],
+      [polish, '1\u{00A0}234,5', 1, '{Delete}', '1234,5', '1234.5', 1],
+      [polish, '12 345,67', 2, '{Delete}', '1245,67', '1245.67', 2],
+      [numberMask({ locale: 'fr-FR', currency: 'EUR' }), '12,31€ ', 7, '{Backspace}', '12,31\u{A0}€', '12.31', 5],
+      [numberMask({ locale: 'de-CH', currency: 'CHF' }), ' CHF12.31', 0, '{Delete}', 'CHF\u{A0}12.31', '12.31', 4],
+      [numberMask(), '1,234', 2, '{Backspace}', '234', '234', 0]
+    ]
+
+    for (const [option, written, at, key, value, raw, after] of cases) {
+      const { input, mask } = setup({ mask: option })
+
+      input.focus()
+      input.value = written
+      input.setSelectionRange(at, at)
+      await userEvent.keyboard(key)
+      expect([written, key, input.value, mask.raw, input.selectionStart]).toEqual([written, key, value, raw, after])
+    }
+  })
 })
 
 describe.runIf(server.browser === 'chromium')('number and composition in Chromium', () => {
