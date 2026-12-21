@@ -475,9 +475,11 @@ const { ref } = useInputMask({ mask: '+48 000 000 000', onValueChange, onReject 
   event before React does; a state update made at that moment renders with the
   old `value` before React has read the new one, and a controlled input loses
   the character. They are not called after the hook's input is gone.
-  `onValueChange` also reports a raw value that changed without an edit: a
-  default value at attach, a changed option, a value written by the parent.
-  The page has no other way to read it.
+  `onValueChange` also reports a state that changed without an edit, once its
+  `formatted`, `raw` or `complete` differs from the last state reported (before
+  the first, an empty field that is not complete): a default value at attach, a
+  changed option, a value written by the parent. The page has no other way to
+  read it.
 
 ## 10. Vue adapter (`@coreui/vue-input-mask`)
 
@@ -541,9 +543,11 @@ useInputMask(field, { mask: '+48 000 000 000', onValueChange, onReject })
   `.trim` and `.number` are not.
 - V6. **Callbacks after the event.** `onValueChange` and `onReject` are
   delivered in a task after the event that caused them, and not after the mask
-  is gone. `onValueChange` also reports a raw value that changed without an
-  edit (a default value, a changed option, a value written by the model): the
-  page has no other way to read it. A state change made while the mask handles the event re-renders
+  is gone. `onValueChange` also reports a state that changed without an edit,
+  once its `formatted`, `raw` or `complete` differs from the last state
+  reported (before the first, an empty field that is not complete): a default
+  value, a changed option, a value written by the model. The page has no other
+  way to read it. A state change made while the mask handles the event re-renders
   before Vue's own listener has read the field, and `v-model` writes the old
   model back (measured in Chromium: after typing `12` the field was empty).
   `nextTick` is not late enough; it runs between the two listeners.
