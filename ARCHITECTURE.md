@@ -471,8 +471,8 @@ const { ref } = useInputMask({ mask: '+48 000 000 000', onValueChange, onReject 
   `onValueChange` also reports a state that changed without an edit, once its
   `formatted`, `raw` or `complete` differs from the last state reported (before
   the first, an empty field that is not complete): a default value at attach, a
-  changed option, a value written by the parent. The page has no other way to
-  read it.
+  changed option, a value written by the parent. `getInputMask` also gives the
+  state, but reading it renders nothing.
 
 ## 10. Vue adapter (`@coreui/vue-input-mask`)
 
@@ -539,9 +539,10 @@ useInputMask(field, { mask: '+48 000 000 000', onValueChange, onReject })
   is gone. `onValueChange` also reports a state that changed without an edit,
   once its `formatted`, `raw` or `complete` differs from the last state
   reported (before the first, an empty field that is not complete): a default
-  value, a changed option, a value written by the model. The page has no other
-  way to read it. A state change made while the mask handles the event re-renders
-  before Vue's own listener has read the field, and `v-model` writes the old
+  value, a changed option, a value written by the model. `getInputMask` also
+  gives the state, but reading it renders nothing. A state change made while
+  the mask handles the event re-renders before Vue's own listener has read the
+  field, and `v-model` writes the old
   model back (measured in Chromium: after typing `12` the field was empty).
   `nextTick` is not late enough; it runs between the two listeners.
 - V7. **Composition.** While a composition is open `v-model` neither reads nor
@@ -1051,8 +1052,8 @@ the value, never to the text.
   with the mask in force (D12), so a page that changes the locale also writes
   the default text the new locale reads.
 - M11. **Formatted reader** (an edit the adapter could not attribute when the
-  field held characters, D4; `createStateFromFormatted`; `unformat`; nothing
-  else). The field's own text: the affix runs of M10 are taken off whole at
+  field held characters, D4; the kind's `createStateFromFormatted` of K1;
+  `unformat`; nothing else). The field's own text: the affix runs of M10 are taken off whole at
   the start and the end, bidi marks and the group separator in force are
   skipped wherever they stand, digits of M10 are digits, the decimal in force
   and any other character M14 takes as a decimal is the decimal, a minus sign
@@ -1173,8 +1174,7 @@ sign included when selected.
   `fy-NL` with a currency put it after (`€ 12-`), so such a field takes no
   negative value (M26).
 - M22. **Pure API.** `createState` is M10, `createStateFromRaw` M9,
-  `createStateFromFormatted` and `unformat` M11, `applyEdit` M13 to M18,
-  `format` M10 then M6.
+  `unformat` M11, `applyEdit` M13 to M18, `format` M10 then M6.
 - M23. **Adapters.** The DOM adapter and the framework adapters reach the kind
   through K7 as any kind; `onReject` (D9a) fires for a rejected character (a
   letter, a second decimal, a digit over a full fraction). The adapter sets no
