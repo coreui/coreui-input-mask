@@ -8,7 +8,8 @@ import {
   provideZoneChangeDetection,
   provideZonelessChangeDetection,
   signal,
-  viewChild
+  viewChild,
+  viewChildren
 } from '@angular/core'
 import { type ComponentFixture, TestBed } from '@angular/core/testing'
 import {
@@ -31,8 +32,7 @@ import { cdp, server, userEvent } from 'vitest/browser'
 import {
   type InputMaskConfig,
   InputMaskDirective,
-  type InputMaskReject,
-  inputMaskValidator
+  type InputMaskReject
 } from '../../src/index.ts'
 
 const PHONE = '+48 000 000 000'
@@ -769,45 +769,61 @@ describe('after the gate', () => {
   const session = () =>
     cdp() as unknown as { send(method: string, parameters: object): Promise<void> }
 
-  it('N15 makes the control invalid until the mask is complete, by raw value and by text', async () => {
+  it('N1 sets no validity: an incomplete value leaves the control and the field valid and complete() tells', async () => {
     @Component({
       imports: [InputMaskDirective, ReactiveFormsModule],
       template: `<input cInputMask="SN****" [formControl]="raw" /><input
-          cInputMask="SN****"
+          [cInputMask]="tax"
           cInputMaskModel="formatted"
           [formControl]="formatted"
-        /><input cInputMask="SN****" [formControl]="plain" />`
+        />`
     })
-    class Validated {
-      readonly formatted = new FormControl('', {
-        nonNullable: true,
-        validators: inputMaskValidator('SN****', 'formatted')
-      })
-
-      readonly plain = new FormControl('', { nonNullable: true })
-      readonly raw = new FormControl('', {
-        nonNullable: true,
-        validators: inputMaskValidator('SN****')
-      })
+    class Unvalidated {
+      readonly directives = viewChildren(InputMaskDirective)
+      readonly formatted = new FormControl('', { nonNullable: true })
+      readonly raw = new FormControl('', { nonNullable: true })
+      readonly tax = TAX
     }
 
-    const { component, fixture } = await mount(Validated)
+    const { component, fixture } = await mount(Unvalidated)
     const fields = [...(fixture.nativeElement as HTMLElement).querySelectorAll('input')]
 
     for (const field of fields) {
       await type(field, '12')
     }
 
-    expect(component.raw.errors).toEqual({ inputMask: { mask: 'SN****', value: '12' } })
-    expect(component.formatted.errors).toEqual({ inputMask: { mask: 'SN****', value: 'SN12' } })
-    expect(component.plain.valid).toBe(true)
+    expect([component.raw.valid, component.raw.errors, component.formatted.valid, component.formatted.errors]).toEqual([
+      true,
+      null,
+      true,
+      null
+    ])
+    expect(fields.map(field => [field.validity.valid, field.classList.contains('ng-invalid')])).toEqual([
+      [true, false],
+      [true, false]
+    ])
+    expect(component.directives().map(directive => directive.complete())).toEqual([false, false])
+  })
 
-    for (const field of fields) {
-      await type(field, '34')
+  it('N1 describes the field, not a written value the field does not show', async () => {
+    @Component({
+      imports: [InputMaskDirective, ReactiveFormsModule],
+      template: `<input cInputMask="+48 000 000 000" [formControl]="control" />`
+    })
+    class Written {
+      readonly control = new FormControl('1234567890', { nonNullable: true })
+      readonly directive = viewChild.required(InputMaskDirective)
     }
 
-    expect([component.raw.value, component.raw.valid]).toEqual(['1234', true])
-    expect([component.formatted.value, component.formatted.valid]).toEqual(['SN1234', true])
+    const { component, field } = await mount(Written)
+
+    expect([field.value, component.directive().complete(), component.directive().raw(), component.control.value]).toEqual([
+      '+48 123 456 789',
+      true,
+      '123456789',
+      '1234567890'
+    ])
+    expect([component.control.valid, component.control.errors]).toEqual([true, null])
   })
 
   it('N1 follows complete when a new mask leaves the text as it is', async () => {

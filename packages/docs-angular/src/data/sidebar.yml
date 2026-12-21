@@ -33,7 +33,5 @@
   pages:
     - title: cInputMask
       to: /api/input-mask-directive/
-    - title: inputMaskValidator
-      to: /api/input-mask-validator/
     - title: Functions
       to: /api/functions/

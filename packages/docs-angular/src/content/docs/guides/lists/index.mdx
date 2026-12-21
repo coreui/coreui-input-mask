@@ -11,8 +11,7 @@ import InputMaskListsRegexpExampleRaw from './examples/input-mask-lists-regexp-e
 
 A field that takes several formats gets a **list of patterns**; a value with no
 fixed layout gets a **regular expression**. Both are made by a function from
-`@coreui/input-mask` and given to `cInputMask`, and to `inputMaskValidator`, as
-they are.
+`@coreui/input-mask` and given to `cInputMask` as they are.
 
 Keep the mask in a field of the component, as in the examples: `cInputMask` is
 compared by identity, a new list updates the mask, and a changed mask clears
@@ -22,8 +21,8 @@ the undo history.
 
 `listMask` takes the patterns in the order they are tried. The field shows the
 first one that holds what was typed: eleven digits show as a CPF, the twelfth
-switches to a CNPJ, and Backspace brings the CPF back. `inputMaskValidator`
-passes a value when the pattern on screen is full.
+switches to a CNPJ, and Backspace brings the CPF back. `complete()` is `true`
+when the pattern on screen is full.
 
 <Example code={InputMaskListsListExampleRaw} lang="ts" name="InputMaskListsListExample" componentName="Angular Input Mask">
   <InputMaskListsListExample client:visible />
@@ -71,7 +70,7 @@ Two raw values can show the same text. With `['040', '0000']`, typing `12`
 and typing `142` both show `142`, the first complete and the second not; a
 reader that sees only the text reads `12`. Free text can also fit in a way no
 order settles: with `['+1 000', '00000']` the text `1234` reads as `+1 234`.
-Keep `cInputMaskModel` at `'raw'`, the default, when the difference matters: the validator then checks the raw value.
+Keep `cInputMaskModel` at `'raw'`, the default, when the difference matters: the control then holds the raw value, which tells the two apart.
 
 When the pattern changes, the whole value is rewritten and the separators move.
 VoiceOver reads only part of the new value and does not say that the format
@@ -82,8 +81,8 @@ changed, so name both formats in the label (see
 
 `regexpMask` takes two expressions, each matched against the whole value:
 `accept` for every value a user passes through while typing, and `complete` for
-the values that count as finished. The validator passes a value that `accept`
-takes whole and `complete` matches.
+the values that count as finished. `complete()` is `true` when `complete`
+matches a value that is not empty.
 
 <Example code={InputMaskListsRegexpExampleRaw} lang="ts" name="InputMaskListsRegexpExample" componentName="Angular Input Mask">
   <InputMaskListsRegexpExample client:visible />

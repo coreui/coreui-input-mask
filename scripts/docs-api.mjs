@@ -55,9 +55,6 @@ export const TARGETS = [
     site: 'docs-angular', name: 'InputMaskSignals', file: ANGULAR, type: 'InputMaskDirective', pick: ['complete', 'formatted', 'raw']
   },
   {
-    site: 'docs-angular', name: 'InputMaskValidator', file: ANGULAR, functions: ['inputMaskValidator']
-  },
-  {
     site: 'docs-angular', name: 'Functions', file: CORE, functions: FUNCTIONS
   },
   ...NUMBERS

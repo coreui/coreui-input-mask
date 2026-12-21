@@ -12,7 +12,7 @@ import { InputMaskNumbersShareExample } from './examples/input-mask-numbers-shar
 import InputMaskNumbersShareExampleRaw from './examples/input-mask-numbers-share-example.ts?raw'
 
 `numberMask` from `@coreui/input-mask` makes a mask for a number or a currency
-amount; give it to `cInputMask`, and to `inputMaskValidator`, as it is. The
+amount; give it to `cInputMask` as it is. The
 field shows the value the way `Intl.NumberFormat` writes it in the locale, and
 the group separators move as digits are typed. The raw value is the number as an
 exact decimal string: `$1,234.50` is `1234.50`.
@@ -57,9 +57,9 @@ example pads the fraction when the field loses focus:
 - With the raw model, the default, the control holds the raw value: `''`, `-`
   or ASCII digits with an optional `.`: `-1234.5`. Digits stay as typed: `007`
   and `12.00` are kept. There is no grouping and no currency in it.
-- `inputMaskValidator` passes a number within `min` and `max`. `-` fails, and
-  so does `12.` where the mask takes fraction digits; an empty value passes, so add `Validators.required` where the field
-  has to be filled. Apart from the minus sign that a `min` of zero or more
+- `complete()` is `true` for a number within `min` and `max`. It is `false` for
+  `-`, for `12.` where the mask takes fraction digits and for an empty field.
+  Apart from the minus sign that a `min` of zero or more
   refuses, `min` and `max` decide only that: a value outside them is kept as
   typed, not clamped.
 - `pad(raw)` fills the fraction with zeros up to `minimumFractionDigits`:
@@ -69,8 +69,7 @@ example pads the fraction when the field loses focus:
   raw model a written value is read as a raw value. With
   `cInputMaskModel="formatted"` it is read the way the locale writes it, so
   `1.234` written into a `de-DE` field is 1234: write the text
-  `createStateFromRaw` gives for the raw value instead, and pass `'formatted'`
-  to `inputMaskValidator` as its second argument.
+  `createStateFromRaw` gives for the raw value instead.
 - A value written to the control that the mask cannot read, such as
   `1234.567` in a USD field, counts as empty, and the next edit starts a new
   value. Pasted, the same text is refused.

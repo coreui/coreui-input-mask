@@ -1,12 +1,12 @@
 import { JsonPipe } from '@angular/common'
-import { Component, signal } from '@angular/core'
+import { Component, signal, viewChild } from '@angular/core'
 import {
   FormControl,
   FormGroup,
   ReactiveFormsModule,
   Validators
 } from '@angular/forms'
-import { InputMaskDirective, inputMaskValidator } from '@coreui/angular-input-mask'
+import { InputMaskDirective } from '@coreui/angular-input-mask'
 
 @Component({
   selector: 'docs-input-mask-forms-example',
@@ -32,6 +32,10 @@ import { InputMaskDirective, inputMaskValidator } from '@coreui/angular-input-ma
             form.controls.phone.value | json
           }}</span>
         </dd>
+        <dt class="col-sm-3">complete</dt>
+        <dd class="col-sm-9">
+          <span class="font-monospace" id="imFormComplete">{{ mask().complete() }}</span>
+        </dd>
         <dt class="col-sm-3">valid</dt>
         <dd class="col-sm-9">
           <span class="font-monospace" id="imFormValid">{{ form.controls.phone.valid }}</span>
@@ -51,15 +55,16 @@ export class InputMaskFormsExample {
   readonly form = new FormGroup({
     phone: new FormControl('', {
       nonNullable: true,
-      validators: [Validators.required, inputMaskValidator('+48 000 000 000')]
+      validators: Validators.required
     })
   })
+  readonly mask = viewChild.required(InputMaskDirective)
   readonly result = signal('')
 
   send() {
-    const { phone } = this.form.controls
+    const mask = this.mask()
 
-    this.result.set(phone.valid ? `Sent ${phone.value}` : 'Fill in the whole number')
+    this.result.set(mask.complete() ? `Sent ${mask.raw()}` : 'Fill in the whole number')
   }
 
   reset() {
