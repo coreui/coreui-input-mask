@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { generate, serialize } from './docs-api.mjs'
+import { generate, serialize, TARGETS } from './docs-api.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const tables = generate()
@@ -69,6 +69,23 @@ test('a function returning a union is wrapped, so the table does not split it', 
   assert.equal(declarative.find(prop => prop.name === 'getInputMask').type, '((element: HTMLInputElement) => InputMask | undefined)')
   assert.equal(declarative.find(prop => prop.name === 'initInputMasks').type, '(root?: Document | DocumentFragment | Element) => InputMask[]')
   assert.equal(react.find(prop => prop.name === 'resolveElement').type, '((node: unknown) => HTMLInputElement | null)')
+})
+
+test('a function with several signatures shows their intersection, each signature wrapped', () => {
+  for (const site of ['docs', 'docs-react', 'docs-vue', 'docs-angular']) {
+    const functions = tables.find(({ path }) => path === `packages/${site}/src/api/Functions.api.json`).data.props
+
+    assert.equal(
+      functions.find(prop => prop.name === 'compileMask').type,
+      '((pattern: string, options?: MaskOptions) => Mask) & ((pattern: string | MaskKind, options?: MaskOptions) => MaskKind | Mask)'
+    )
+  }
+})
+
+test('a name in a functions table that is not a function stops the generator', () => {
+  const functions = TARGETS.find(target => target.name === 'Functions')
+
+  assert.throws(() => generate([{ ...functions, functions: ['MaskKind'] }]), /MaskKind is not a function/)
 })
 
 test('a named type is not wrapped, also when it is a function returning a union', () => {

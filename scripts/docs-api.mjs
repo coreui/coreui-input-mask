@@ -133,16 +133,24 @@ const parameter = (checker, symbol) => {
   return `${symbol.name}${optional ? '?' : ''}: ${print(checker, optional ? checker.getNonNullableType(type) : type)}`
 }
 
+const arrow = (checker, signature) =>
+  `(${signature.getParameters().map(item => parameter(checker, item)).join(', ')}) => ${print(checker, signature.getReturnType())}`
+
 const functions = (checker, source, names) =>
   names.map(name => {
     const symbol = exported(checker, source, name)
     const declaration = symbol.valueDeclaration ?? symbol.declarations[0]
-    const [signature] = checker.getTypeOfSymbolAtLocation(symbol, declaration).getCallSignatures()
-    const parameters = signature.getParameters().map(item => parameter(checker, item))
+    const signatures = checker.getTypeOfSymbolAtLocation(symbol, declaration).getCallSignatures()
 
-    const text = `(${parameters.join(', ')}) => ${print(checker, signature.getReturnType())}`
+    if (signatures.length === 0) {
+      throw new Error(`${name} is not a function`)
+    }
 
-    return row(name, callable(checker, text, signature), symbol, checker)
+    const type = signatures.length === 1 ?
+      callable(checker, arrow(checker, signatures[0]), signatures[0]) :
+      signatures.map(signature => `(${arrow(checker, signature)})`).join(' & ')
+
+    return row(name, type, symbol, checker)
   })
 
 /**

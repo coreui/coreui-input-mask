@@ -19,7 +19,7 @@
     },
     {
       "name": "compileMask",
-      "type": "(pattern: string, options?: MaskOptions) => Mask",
+      "type": "((pattern: string, options?: MaskOptions) => Mask) & ((pattern: string | MaskKind, options?: MaskOptions) => MaskKind | Mask)",
       "default": null,
       "description": "Compiles a pattern once for the functions that take a mask. A kind made by `listMask`, `numberMask` or `regexpMask` is checked and returned as it is.",
       "since": null,
