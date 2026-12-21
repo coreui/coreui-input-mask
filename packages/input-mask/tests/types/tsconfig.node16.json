@@ -4,9 +4,9 @@
     "module": "node16",
     "moduleResolution": "node16",
     "lib": ["ES2022", "DOM"],
-    "types": [],
+    "types": ["@coreui/input-mask/global", "@coreui/input-mask/global-number"],
     "strict": true,
     "noEmit": true
   },
-  "files": ["consumer.ts"]
+  "files": ["consumer.ts", "global-number.ts"]
 }

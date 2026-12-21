@@ -35,6 +35,38 @@ next to it, before or after, for the global `CoreUIInputMaskNumber`, or
 `dist/coreui-input-mask-number.esm.min.js` as a module. See
 [Numbers & currency](/guides/numbers/).
 
+### Types for the globals
+
+The two classic files define the globals; the `.esm.min.js` modules define
+none. Your own scripts can take the types of the globals from the package, at
+the version of the files you load (`npm install --save-dev @coreui/input-mask`):
+
+```js
+/// <reference types="@coreui/input-mask/global" />
+/// <reference types="@coreui/input-mask/global-number" />
+```
+
+The same names can go into `compilerOptions.types` of a `tsconfig.json` or
+`jsconfig.json`:
+
+```json
+{
+  "compilerOptions": {
+    "types": ["@coreui/input-mask/global", "@coreui/input-mask/global-number"]
+  }
+}
+```
+
+On TypeScript 5, a `types` list also stops the `@types` packages that load by
+themselves, so list those too. With `typeRoots` set, TypeScript looks for the
+names of the list in those folders only; use the reference there.
+
+Take `global-number` only when your pages load
+`dist/coreui-input-mask-number.min.js`: a reference in one file declares the
+global for the whole project. Both are types only, with nothing to import at
+run time, and resolve through the package's `exports`, which
+`moduleResolution` `node16`, `nodenext` and `bundler` read.
+
 ## Size
 
 The budgets, in bytes gzip:
