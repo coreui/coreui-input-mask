@@ -2,7 +2,7 @@ import {
  afterEach, describe, expect, it, vi
 } from 'vitest'
 import { userEvent } from 'vitest/browser'
-import { createMask } from '../../src/index.ts'
+import { createMask, listMask, regexpMask } from '../../src/index.ts'
 import type { InputMaskOptions, MaskState } from '../../src/index.ts'
 
 const PHONE = '+48 000 000 000'
@@ -742,6 +742,106 @@ describe('writes from outside', () => {
     input.dispatchEvent(new Event('input', { bubbles: true }))
 
     expect(caret(input)).toEqual([5, 9])
+  })
+
+  it('D11 removes only a character the mask does not show when Backspace or Delete takes it from a written value', async () => {
+    const backspace = setup('00-00')
+
+    backspace.input.focus()
+    backspace.input.value = '12x34'
+    backspace.input.setSelectionRange(3, 3)
+    await userEvent.keyboard('{Backspace}')
+
+    expect([backspace.input.value, backspace.mask.raw]).toEqual(['12-34', '1234'])
+    expect(caret(backspace.input)).toEqual([2, 2])
+
+    const forward = setup('00-00')
+
+    forward.input.focus()
+    forward.input.value = '12x34'
+    forward.input.setSelectionRange(2, 2)
+    await userEvent.keyboard('{Delete}')
+
+    expect([forward.input.value, forward.mask.raw]).toEqual(['12-34', '1234'])
+    expect(caret(forward.input)).toEqual([2, 2])
+  })
+
+  it('D11 removes a written character the mask does not show also where the mask shows the same character', async () => {
+    const cases: Array<[string | InputMaskOptions, string, number, string, string, number]> = [
+      ['00-00', '12341', 5, '{Backspace}', '12-34', 5],
+      ['00-00', '12--34', 4, '{Backspace}', '12-34', 2],
+      ['00-00', '12--34', 3, '{Delete}', '12-34', 2],
+      [{ mask: '00-00', maskPlaceholder: '_' }, '1_23', 2, '{Backspace}', '12-3_', 1],
+      [{ mask: regexpMask({ accept: /[1-9]\d*/, complete: /[1-9]\d*/ }) }, '0120', 0, '{Delete}', '120', 0],
+      [{ mask: listMask(['000-000', '000-000-000']) }, '123x456', 4, '{Backspace}', '123-456', 3],
+      ['(000) 000-0000', '(123\u{A0})456-7890', 5, '{Backspace}', '(123) 456-7890', 4]
+    ]
+
+    for (const [options, written, at, key, expected, after] of cases) {
+      const { input } = setup(options)
+
+      input.focus()
+      input.value = written
+      input.setSelectionRange(at, at)
+      await userEvent.keyboard(key)
+
+      expect([written, key, input.value, input.selectionStart]).toEqual([written, key, expected, after])
+      document.body.replaceChildren()
+    }
+  })
+
+  it('D11 keeps the raw value when selected characters the mask does not show are deleted from a written value', async () => {
+    const { input, mask } = setup('00-00')
+
+    input.focus()
+    input.value = '12xx34'
+    input.setSelectionRange(2, 4)
+    await userEvent.keyboard('{Backspace}')
+
+    expect([input.value, mask.raw]).toEqual(['12-34', '1234'])
+  })
+
+  it('D11 removes the digit before a written literal with Backspace, as in the masked text', async () => {
+    const { input, mask } = setup('00-00')
+
+    input.focus()
+    input.value = '12-34'
+    input.setSelectionRange(3, 3)
+    await userEvent.keyboard('{Backspace}')
+
+    expect([input.value, mask.raw]).toEqual(['13-4', '134'])
+  })
+
+  it('D11 takes a written space of another kind for the literal space the mask shows, and an invisible character for none', async () => {
+    const { input, mask } = setup('+48 000 000 000')
+
+    input.focus()
+    input.value = '+48 412\u{A0}345 678'
+    input.setSelectionRange(7, 7)
+    await userEvent.keyboard('{Delete}')
+
+    expect([input.value, mask.raw]).toEqual(['+48 412 456 78', '41245678'])
+    expect(caret(input)).toEqual([7, 7])
+
+    const invisible = setup('00 00')
+
+    invisible.input.focus()
+    invisible.input.value = '12 \u{FEFF}34'
+    invisible.input.setSelectionRange(2, 2)
+    await userEvent.keyboard('{Delete}')
+
+    expect([invisible.input.value, invisible.mask.raw]).toEqual(['12 4', '124'])
+  })
+
+  it('D11 does not read written literals as data after a deletion', async () => {
+    const { input, mask } = setup()
+
+    input.focus()
+    input.value = '+4'
+    input.setSelectionRange(0, 0)
+    await userEvent.keyboard('{Delete}')
+
+    expect([input.value, mask.raw]).toEqual(['', ''])
   })
 
   it('D11 keeps a value written from outside when the character typed after it is rejected', async () => {
