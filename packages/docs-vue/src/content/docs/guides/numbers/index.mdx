@@ -72,7 +72,8 @@ example pads the fraction when the field loses focus:
   blur can come before it.
 - A value written into the field that the mask cannot read, such as
   `1234.567` in a USD field, counts as empty, and the next edit starts a new
-  value. Pasted, the same text is refused.
+  value. Pasted, the same text is refused. The mask does not round: round a
+  value to the fraction digits of the field before you write it.
 
 <Api data={NumberMask} />
 

@@ -31,6 +31,11 @@ A form reset restores the field's default value and the mask formats it again.
 The undo history is cleared. `v-model` does not see a reset, so set the model
 in the form's `reset` handler, as the example does.
 
+To reset to a value that is not empty, cancel the native reset with
+`@reset.prevent` and set the model in the handler. Without it the browser puts
+back the field's default value after your handler has run, and `v-model` never
+sets that default, so the field ends empty while the model holds your value.
+
 ## Values written by your code
 
 Write the model:
