@@ -23,6 +23,10 @@ state, as with any controlled input, and take the raw value from
   field and reported through `onChange`. `onValueChange` reports it, or a new
   mask, when the formatted text, the raw value or whether it is complete
   changes.
+- A handler that clears a validation state in `onChange` therefore also clears
+  a state from the server when an unformatted value loads. To keep it, give the
+  field a formatted value, for example with
+  [`format(value, mask)`](/api/functions/).
 - Do not derive `value` from the raw value (`value={format(raw, mask)}`):
   React would write the old text back while an IME composition is in progress.
 
