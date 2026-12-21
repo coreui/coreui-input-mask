@@ -423,7 +423,9 @@ const { ref } = useInputMask({ mask: '+48 000 000 000', onValueChange, onReject 
   Nothing touches the DOM during render. StrictMode ends with one instance and
   one callback per edit. A ref that is detached and attached again to the same
   element with the text the mask left there carries the raw value over, so the
-  text is not read a second time.
+  text is not read a second time. When that happens before the first attach has
+  told the page about a start value it formatted, as under StrictMode, the
+  second attach tells it (A4).
 - A2. **Options.** `mask`, `tokens` and `maskPlaceholder` are compared by
   identity after each commit; a change calls `update()` with all three (so an
   option that is gone is removed). An inline `tokens` object is a new identity
@@ -475,8 +477,10 @@ const { ref } = useInputMask({ mask: '+48 000 000 000', onValueChange, onReject 
   `onValueChange` also reports a state that changed without an edit, once its
   `formatted`, `raw` or `complete` differs from the last state reported (before
   the first, an empty field that is not complete): a default value at attach, a
-  changed option, a value written by the parent. `getInputMask` also gives the
-  state, but reading it renders nothing.
+  changed option, a value written by the parent. A state counts as reported once
+  it is delivered: when the ref is detached and attached again before that, the
+  new attach reports the state it finds. `getInputMask` also gives the state,
+  but reading it renders nothing.
 
 ## 10. Vue adapter (`@coreui/vue-input-mask`)
 

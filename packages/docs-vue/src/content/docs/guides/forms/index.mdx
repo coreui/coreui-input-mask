@@ -18,6 +18,13 @@ the same text. Take the raw value from `onValueChange`:
 
 `v-model` works as usual and holds the text the field displays. A model value
 that is not formatted is formatted in the field and written back to the model.
+The write reaches the model like an edit, through one `input` event of the
+field, which a component such as `CFormInput` emits as `update:modelValue`. A
+handler that clears a validation state there also clears a state from the
+server when the page loads. To keep it, give the field a formatted value, for
+example with [`format(value, mask)`](/api/functions/). For a pattern with
+`tokens` or `maskPlaceholder`, pass
+`compileMask(pattern, { tokens, maskPlaceholder })` as the mask.
 A rejected character leaves the model as it was. This is checked with a plain
 string model; the `.lazy`, `.trim` and `.number` modifiers are not.
 

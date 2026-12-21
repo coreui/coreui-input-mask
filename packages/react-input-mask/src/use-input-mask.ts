@@ -24,7 +24,7 @@ export type UseInputMaskResult = {
 }
 
 type Attached = { element: HTMLInputElement; instance: InputMask; initial?: string }
-type Detached = { element: HTMLInputElement; raw: string; formatted: string }
+type Detached = { from: Attached; raw: string; formatted: string }
 type Reported = Pick<MaskState, 'formatted' | 'raw' | 'complete'>
 
 const EMPTY: Reported = { formatted: '', raw: '', complete: false }
@@ -88,23 +88,30 @@ export function useInputMask(options: UseInputMaskOptions): UseInputMaskResult {
     })
   }
 
+  const carriedTo = (element: HTMLInputElement) => {
+    const before = detached.current
+
+    return before?.from.element === element && before.formatted === element.value ? before : null
+  }
+
   const attach = (element: HTMLInputElement) => {
     const { mask, tokens, maskPlaceholder } = committed.current
-    const before = detached.current
-    const carried = before?.element === element && before.formatted === element.value
+    const carried = carriedTo(element)
     const instance: InputMask = createMask(element, {
       mask,
       tokens,
       maskPlaceholder,
       onValueChange(state) {
-        reported.current = state
-        deliver(instance, () => committed.current.onValueChange?.(state))
+        deliver(instance, () => {
+          reported.current = state
+          committed.current.onValueChange?.(state)
+        })
       },
       onReject: (text, state) => deliver(instance, () => committed.current.onReject?.(text, state))
     })
 
     if (carried) {
-      instance.setRaw(before.raw)
+      instance.setRaw(carried.raw)
     }
 
     return instance
@@ -126,10 +133,12 @@ export function useInputMask(options: UseInputMaskOptions): UseInputMaskResult {
 
       const { state } = instance
 
-      if (changed(state, reported.current)) {
-        reported.current = state
-        deliver(instance, () => committed.current.onValueChange?.(state))
-      }
+      deliver(instance, () => {
+        if (changed(state, reported.current)) {
+          reported.current = state
+          committed.current.onValueChange?.(state)
+        }
+      })
     })
   }
 
@@ -137,9 +146,9 @@ export function useInputMask(options: UseInputMaskOptions): UseInputMaskResult {
     const { current } = attached
 
     if (current) {
-      const { element, instance } = current
+      const { instance } = current
 
-      detached.current = { element, raw: instance.raw, formatted: instance.formatted }
+      detached.current = { from: current, raw: instance.raw, formatted: instance.formatted }
       attached.current = null
       instance.destroy()
     }
@@ -148,10 +157,11 @@ export function useInputMask(options: UseInputMaskOptions): UseInputMaskResult {
 
     if (element) {
       const initial = element.value
+      const previous = carriedTo(element)?.from.initial ?? initial
       const next: Attached = { element, instance: attach(element), initial }
 
       attached.current = next
-      settle(next, initial)
+      settle(next, previous)
     }
   }, [])
 
