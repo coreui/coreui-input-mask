@@ -281,7 +281,13 @@ pressing either key removes nothing (E5).
   `sync()`. An edit that begins on such a value is attributed against that
   unformatted text (D4, D5) with its offsets mapped to the same characters of
   the state, and its fallback is the text reader over the whole value (`412`
-  written from outside, then `3` typed at its end, gives `+48 412 3`). A
+  written from outside, then `3` typed at its end, gives `+48 412 3`). When
+  the written text is the text the mask shows for it (spaces of Unicode Zs
+  match each other), its offsets are the state's offsets, so Backspace, Delete
+  and typing act on it as on the masked text: `+48 412 345 678` written, Delete
+  at 3 removes `4` and leaves the caret at 3. In any other written text an
+  offset goes where the text reader puts it, after the raw characters before it
+  (the caret after `x` in `12x34` goes after `2`). A
   deletion that removes no raw character, and after which the characters
   between the same raw characters still hold, in order, as much of the
   literal text the mask shows there as before (`x` in `12x34` written into
@@ -854,9 +860,10 @@ to every pattern.
   compiled as before. Where an adapter takes a bare pattern string (Angular
   `cInputMask` and its validator, the Vue directive), it takes a bare kind too.
   When D4 reads a whole value into a kind, and when an edit begins on a value
-  written from outside (D11), the caret goes after the raw characters the
-  winning reading took from the text left of the element's caret; the part left
-  of the caret is not read on its own. `sync()` places the caret as for a
+  written from outside (D11) that is not the text the mask shows for it, the
+  caret goes after the raw characters the winning reading took from the text
+  left of the element's caret; the part left of the caret is not read on its
+  own. `sync()` places the caret as for a
   pattern.
 - K8. The Angular validator (N15) takes a kind; its error carries the mask as
   given. A list: in `raw` mode the value passes when some pattern holds it and

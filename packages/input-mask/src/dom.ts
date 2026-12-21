@@ -83,7 +83,7 @@ const PASTE = new Set([
 ])
 const HISTORY_LIMIT = 100
 const APPLE = /mac|iphone|ipad/i
-const SPACE = /\p{Zs}/u
+const SPACES = /\p{Zs}/gu
 
 const REGISTRY = Symbol.for('coreui.input-mask@1')
 const shared = globalThis as { [REGISTRY]?: WeakMap<HTMLInputElement, InputMask> }
@@ -142,7 +142,9 @@ const span = (text: string, index: (offset: number) => number, from: number, to:
   return [start, end] as const
 }
 
-const glyphs = (text: string) => [...text].map(char => (SPACE.test(char) ? ' ' : char))
+const plain = (text: string) => text.replaceAll(SPACES, ' ')
+
+const glyphs = (text: string) => [...plain(text)]
 
 const common = (chars: string[], shown: string[]) => {
   let previous = shown.map(() => 0)
@@ -299,6 +301,9 @@ export function createMask(
     return state
   }
 
+  const place = (text: string, offset: number, read: MaskState) =>
+    plain(text) === plain(read.formatted) ? offset : createState(mask, text, offset).selection.start
+
   const begin = (type: string, event?: InputEvent) => {
     open = undefined
 
@@ -310,11 +315,13 @@ export function createMask(
     if (foreign === undefined) {
       readSelection()
     } else {
+      const read = createState(mask, value)
+
       clearHistory()
-      state = applyEdit(mask, createState(mask, value, start), {
+      state = applyEdit(mask, read, {
         type: 'select',
-        start: createState(mask, value, start).selection.start,
-        end: createState(mask, value, end).selection.start
+        start: place(value, start, read),
+        end: place(value, end, read)
       })
     }
 
@@ -372,8 +379,7 @@ export function createMask(
     const { value } = element
     const previous = foreign ?? base.formatted
     const caret = element.selectionEnd ?? value.length
-    const at = (offset: number) =>
-      foreign === undefined ? offset : createState(mask, foreign, offset).selection.start
+    const at = (offset: number) => (foreign === undefined ? offset : place(foreign, offset, base))
     const select = (from: number, to: number) =>
       applyEdit(mask, base, { type: 'select', start: at(from), end: at(to) })
 
