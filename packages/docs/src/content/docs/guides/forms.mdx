@@ -33,9 +33,12 @@ mask.setValue('+48 123 456 789') // formatted or unformatted text
 mask.setRaw('123456789')         // data only
 ```
 
-Neither sends an event or calls `onValueChange`. A value your code writes to
-`input.value` directly is read the next time you read the mask; call
-`mask.sync()` to write it back formatted.
+Neither sends an event or calls `onValueChange`. When your code writes
+`input.value` directly, call `mask.sync()` right after it: the field then shows
+the value formatted. Until then the mask reads the written text the next time
+you read it, the field shows the text as written, and Backspace or Delete with
+the caret next to a character the mask does not show removes the digit beside
+it, as next to a literal.
 
 ## Validation
 
