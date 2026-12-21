@@ -227,9 +227,13 @@ pressing either key removes nothing (E5).
   as typed again and the next character goes where the browser put the caret.
   On a value written from outside the composition is attributed like any
   other edit (D11). `input` events that carry `isComposing` are ignored.
-  Driven in the suite only in Chromium, through the DevTools protocol. Not
-  measured: the order of the last `input` and `compositionend` in Safari and
-  on Android keyboards.
+  Driven in the suite only in Chromium, through the DevTools protocol.
+  Measured in Safari 17.6 on macOS 14 with the Japanese Romaji IME, each
+  composition started in an empty field: the browser's last `input` of a
+  commit (`insertFromComposition`, with `isComposing`) arrives before
+  `compositionend`; a composition cancelled with Backspace or a second Escape
+  ends with `deleteCompositionText` and empty data, and the mask writes
+  nothing. Not measured: a composition inside a value, Android keyboards.
 - D6a. `setValue`, `setRaw`, `update`, `sync` and a form reset that arrive while
   a composition is open are held. `compositionend` is first reconciled with the
   mask and selection the composition began with; after that event the held
