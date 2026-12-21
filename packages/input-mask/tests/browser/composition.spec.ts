@@ -3,10 +3,11 @@ import {
 } from 'vitest'
 import { cdp, server } from 'vitest/browser'
 import { createMask } from '../../src/index.ts'
+import type { InputMaskOptions } from '../../src/index.ts'
 
 type Session = { send(method: string, params?: Record<string, unknown>): Promise<unknown> }
 
-const setup = (pattern: string) => {
+const setup = (options: string | InputMaskOptions) => {
   const input = document.createElement('input')
   const events: string[] = []
 
@@ -18,7 +19,7 @@ const setup = (pattern: string) => {
     })
   }
 
-  return { input, events, mask: createMask(input, pattern) }
+  return { input, events, mask: createMask(input, options) }
 }
 
 afterEach(() => {
@@ -46,6 +47,59 @@ describe.runIf(server.browser === 'chromium')('composition in Chromium', () => {
     expect([input.selectionStart, input.selectionEnd]).toEqual([5, 5])
     expect(events).toContain('compositionstart')
     expect(events).toContain('compositionend')
+  })
+
+  it('D6 writes nothing after a composition that commits the selected literal', async () => {
+    const rejected: string[] = []
+    const { input, mask } = setup({ mask: '+48 000 000 000', onReject: text => rejected.push(text) })
+
+    input.focus()
+    await session().send('Input.insertText', { text: '1234' })
+    input.setSelectionRange(7, 8)
+    await session().send('Input.imeSetComposition', {
+      text: ' ',
+      selectionStart: 1,
+      selectionEnd: 1
+    })
+    await session().send('Input.insertText', { text: ' ' })
+
+    expect([input.value, mask.raw]).toEqual(['+48 123 4', '1234'])
+    expect([input.selectionStart, input.selectionEnd]).toEqual([8, 8])
+    expect(rejected).toEqual([])
+  })
+
+  it('D6 leaves the caret where the browser put it after a composition that commits the selected character', async () => {
+    const { input, mask } = setup('00-00')
+
+    input.focus()
+    await session().send('Input.insertText', { text: '12' })
+    input.setSelectionRange(1, 2)
+    await session().send('Input.imeSetComposition', {
+      text: '2',
+      selectionStart: 1,
+      selectionEnd: 1
+    })
+    await session().send('Input.insertText', { text: '2' })
+    await session().send('Input.insertText', { text: '3' })
+
+    expect([input.value, mask.raw]).toEqual(['12-3', '123'])
+  })
+
+  it('D6 D11 attributes a composition on a written value that ends with the text it began with', async () => {
+    const { input, mask } = setup({ mask: '00/00/0000', maskPlaceholder: 'dd/mm/yyyy' })
+
+    input.focus()
+    input.value = 'dd/mm/yyyy1'
+    input.setSelectionRange(10, 11)
+    await session().send('Input.imeSetComposition', {
+      text: '1',
+      selectionStart: 1,
+      selectionEnd: 1
+    })
+    await session().send('Input.insertText', { text: '1' })
+    await session().send('Input.insertText', { text: '2' })
+
+    expect([input.value, mask.raw]).toEqual(['12/mm/yyyy', '12'])
   })
 
   it('D6 rejects a committed character the slot does not accept', async () => {

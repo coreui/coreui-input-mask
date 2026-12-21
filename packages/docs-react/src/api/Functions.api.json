@@ -21,7 +21,7 @@
       "name": "compileMask",
       "type": "(pattern: string, options?: MaskOptions) => Mask",
       "default": null,
-      "description": "Compiles a pattern once for the functions that take a mask. A kind made by `listMask` or `regexpMask` is checked and returned as it is.",
+      "description": "Compiles a pattern once for the functions that take a mask. A kind made by `listMask`, `numberMask` or `regexpMask` is checked and returned as it is.",
       "since": null,
       "deprecated": null
     },
@@ -30,6 +30,14 @@
       "type": "(patterns: readonly string[], options?: MaskOptions) => MaskKind",
       "default": null,
       "description": "Masks a field with the first of several fixed patterns that holds what was typed.",
+      "since": null,
+      "deprecated": null
+    },
+    {
+      "name": "numberMask",
+      "type": "(options?: NumberMaskOptions) => NumberMask",
+      "default": null,
+      "description": "Masks a field as a number or a currency amount, shown the way `Intl.NumberFormat` shows it in the locale.",
       "since": null,
       "deprecated": null
     },

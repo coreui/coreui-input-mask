@@ -12,7 +12,7 @@ import {
 
 export type InputMaskOptions = MaskOptions & {
   /**
-   * The pattern: `0` a digit, `a` a letter, `*` a letter or a digit, `\` makes the next character a literal, anything else is a literal. Or a kind made by `listMask` or `regexpMask`, which takes its own `tokens` and `maskPlaceholder`.
+   * The pattern: `0` a digit, `a` a letter, `*` a letter or a digit, `\` makes the next character a literal, anything else is a literal. Or a kind made by `listMask`, `numberMask` or `regexpMask`, which carries its own options.
    */
   mask: string | MaskKind
   /**
@@ -31,11 +31,11 @@ export type InputMask = {
    */
   readonly formatted: string
   /**
-   * The characters in the slots, without literals.
+   * The value without literals: the characters in the slots, or the decimal string of a number.
    */
   readonly raw: string
   /**
-   * `true` when every slot is filled.
+   * `true` when the value is finished: every slot filled, the `complete` expression matched, or a number within `min` and `max`.
    */
   readonly complete: boolean
   /**
@@ -137,7 +137,7 @@ const removedRange = (previous: string, value: string, caret: number) => {
 /**
  * Adds a mask to an input of type `text`, `tel`, `search`, `url` or `password`. Called again on the same input, it updates that instance.
  * @param element The input.
- * @param options A pattern, a kind made by `listMask` or `regexpMask`, or either with options.
+ * @param options A pattern, a kind made by `listMask`, `numberMask` or `regexpMask`, or either with options.
  * @returns The instance of the field.
  * @throws {TypeError} For an input of another type, or an invalid pattern or placeholder.
  */
@@ -350,6 +350,14 @@ export function createMask(
       createStateFromFormatted(mask, value, caret, base)
   }
 
+  const outcome = (base: MaskState, record: Transaction): MaskState | undefined => {
+    if (record.type === 'insertCompositionText' && record.foreign === undefined && element.value === base.formatted) {
+      return
+    }
+
+    return resolve(base, record)
+  }
+
   const announce = (inputType: string) => {
     dispatching = true
     element.dispatchEvent(new InputEvent('input', { bubbles: true, inputType }))
@@ -361,10 +369,14 @@ export function createMask(
 
     rejected = ''
 
-    const next = resolve(before, record ?? { type: '', start: 0, end: 0 })
+    const next = outcome(before, record ?? { type: '', start: 0, end: 0 })
     const text = rejected
 
     open = undefined
+
+    if (!next) {
+      return
+    }
 
     if (next.raw !== before.raw) {
       past.push({ raw: before.raw, selection: before.selection })

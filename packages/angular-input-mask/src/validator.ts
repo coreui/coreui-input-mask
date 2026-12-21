@@ -1,5 +1,7 @@
 import type { AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms'
-import { compileMask, createStateFromRaw, unformat } from '@coreui/input-mask'
+import {
+ compileMask, createState, createStateFromRaw, unformat
+} from '@coreui/input-mask'
 import type { MaskKind } from '@coreui/input-mask'
 import { type InputMaskConfig, type InputMaskModel, isBareMask } from './input-mask.directive.ts'
 
@@ -27,6 +29,12 @@ export function inputMaskValidator(
 
     if (text === '') {
       return null
+    }
+
+    if (mask.type === 'number') {
+      return (model === 'formatted' ? createState(mask, text) : createStateFromRaw(mask, text)).complete ?
+        null :
+        { inputMask: { mask: pattern, value: text } }
     }
 
     const shown = createStateFromRaw(mask, unformat(text, mask))

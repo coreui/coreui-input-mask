@@ -1,7 +1,7 @@
 import '@angular/compiler'
 import { FormControl } from '@angular/forms'
 import { describe, expect, it } from 'vitest'
-import { listMask, regexpMask } from '@coreui/input-mask'
+import { listMask, numberMask, regexpMask } from '@coreui/input-mask'
 import { inputMaskValidator } from '../../src/index.ts'
 
 const PHONE = '+48 000 000 000'
@@ -83,6 +83,35 @@ describe('inputMaskValidator', () => {
     expect(errors('123', pin)).not.toBeNull()
     expect(errors('12x345', pin)).not.toBeNull()
     expect(errors('12x345', pin, 'formatted')).not.toBeNull()
+  })
+
+  it('M24 validates a number in raw mode as the data reader keeps it, zeros at the end of the fraction dropped', () => {
+    const yen = numberMask({ currency: 'JPY', min: 0, max: 100 })
+
+    expect(errors('5', yen)).toBeNull()
+    expect(errors('5.00', yen)).toBeNull()
+    expect(errors('5.5', yen)).toEqual({ inputMask: { mask: yen, value: '5.5' } })
+    expect(errors('101', yen)).not.toBeNull()
+    expect(errors('1,234', yen)).not.toBeNull()
+    expect(errors('5.', numberMask({ maximumFractionDigits: 2 }))).not.toBeNull()
+    expect(errors('', yen)).toBeNull()
+    expect(errors(null, yen, 'formatted')).toBeNull()
+  })
+
+  it('M24 validates a number in formatted mode as the field reads the text, so it judges the amount shown', () => {
+    const euro = numberMask({
+      locale: 'de-DE',
+      currency: 'EUR',
+      maximumFractionDigits: 3,
+      max: '10'
+    })
+    const two = numberMask({ maximumFractionDigits: 2 })
+
+    expect(errors('1.234', euro, 'formatted')).toEqual({ inputMask: { mask: euro, value: '1.234' } })
+    expect(errors('1.234', euro)).toBeNull()
+    expect(errors('9,5 €', euro, 'formatted')).toBeNull()
+    expect(errors('12,5', two, 'formatted')).toBeNull()
+    expect(errors('1e5', two, 'formatted')).not.toBeNull()
   })
 
   it('K4 refuses tokens beside a kind when the validator is created', () => {

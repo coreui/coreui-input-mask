@@ -1,0 +1,13 @@
+{
+  "name": "NumberMask",
+  "props": [
+    {
+      "name": "pad",
+      "type": "(raw: string) => string",
+      "default": null,
+      "description": "Fills the fraction of a raw value with zeros up to `minimumFractionDigits`; touches no field.",
+      "since": null,
+      "deprecated": null
+    }
+  ]
+}

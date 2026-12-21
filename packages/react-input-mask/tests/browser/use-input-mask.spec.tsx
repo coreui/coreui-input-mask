@@ -1,5 +1,5 @@
 import { CFormInput } from '@coreui/react'
-import { type MaskState, listMask } from '@coreui/input-mask'
+import { type MaskState, listMask, numberMask } from '@coreui/input-mask'
 import {
   type ReactNode,
   StrictMode,
@@ -19,6 +19,7 @@ import { type UseInputMaskOptions, useInputMask } from '../../src/index.ts'
 
 const PHONE = '+48 000 000 000'
 const TAX = listMask(['000.000.000-00', '00.000.000/0000-00'])
+const AMOUNT = numberMask({ currency: 'USD' })
 let root: Root | undefined
 
 const render = (ui: ReactNode) => {
@@ -61,6 +62,16 @@ describe('useInputMask', () => {
     await type(input, '{Backspace}{Backspace}{Backspace}')
 
     expect(input.value).toBe('112.223.330-00')
+  })
+
+  it('K7 M23 takes a number kind: formats the default value and regroups while typing', async () => {
+    const input = render(<Field mask={AMOUNT} defaultValue="1234.5" />)
+
+    expect(input.value).toBe('$1,234.5')
+
+    await type(input, '6')
+
+    expect(input.value).toBe('$1,234.56')
   })
 
   it('A1 masks the input its ref is put on and formats the default value', async () => {

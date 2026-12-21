@@ -306,8 +306,8 @@ const kindOf = (mask: Mask | MaskKind): MaskKind | undefined =>
 
 /**
  * Reads text into a mask the way the field reads pasted text.
- * @param mask A compiled mask, or a kind made by `listMask` or `regexpMask`.
- * @param text Formatted text, or the characters of the slots.
+ * @param mask A compiled mask, or a kind made by `listMask`, `numberMask` or `regexpMask`.
+ * @param text Formatted or unformatted text, read as pasted text is; give a raw number to `createStateFromRaw`.
  * @param caret The caret offset in `text`; the end when omitted.
  * @returns The state of the text.
  */
@@ -332,8 +332,8 @@ export function createStateFromFormatted(
 
 /**
  * Reads a raw value into a mask.
- * @param mask A compiled mask, or a kind made by `listMask` or `regexpMask`.
- * @param raw The characters of the slots, without literals.
+ * @param mask A compiled mask, or a kind made by `listMask`, `numberMask` or `regexpMask`.
+ * @param raw The raw value: the characters of the slots, or the decimal string of a number.
  * @param selection The selection to keep; the end of the value when omitted.
  * @returns The state of the raw value.
  */
@@ -349,7 +349,7 @@ export function createStateFromRaw(
 
 /**
  * Applies one edit to a state, as the field does: `insert` and `paste` with `text`, `deleteBackward`, `deleteForward`, or `select` with `start` and `end`.
- * @param mask A compiled mask, or a kind made by `listMask` or `regexpMask`.
+ * @param mask A compiled mask, or a kind made by `listMask`, `numberMask` or `regexpMask`.
  * @param state The state before the edit.
  * @param edit `insert`, `paste`, `deleteBackward`, `deleteForward` or `select`.
  * @returns The state after the edit; the same state when the mask refuses it.
@@ -368,7 +368,7 @@ export function rawIndex(mask: Mask | MaskKind, raw: string, offset: number): nu
 
 /**
  * Formats text with a mask, without a DOM.
- * @param text Formatted text, or the characters of the slots.
+ * @param text Formatted or unformatted text, read as pasted text is.
  * @param mask A pattern, a compiled mask or a kind.
  * @returns The text the field would show.
  */
@@ -380,7 +380,7 @@ export function format(text: string, mask: Mask | MaskKind | string): string {
  * Reads the raw value of formatted text, without a DOM.
  * @param text Formatted text.
  * @param mask A pattern, a compiled mask or a kind.
- * @returns The characters of the slots, without literals.
+ * @returns The raw value, without literals.
  */
 export function unformat(text: string, mask: Mask | MaskKind | string): string {
   const compiled = resolveMask(mask)

@@ -18,6 +18,8 @@
       to: /guides/patterns/
     - title: Lists & regular expressions
       to: /guides/lists/
+    - title: Numbers & currency
+      to: /guides/numbers/
     - title: Placeholder
       to: /guides/placeholder/
     - title: Editing

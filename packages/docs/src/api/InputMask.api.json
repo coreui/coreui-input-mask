@@ -5,7 +5,7 @@
       "name": "complete",
       "type": "boolean",
       "default": null,
-      "description": "`true` when every slot is filled.",
+      "description": "`true` when the value is finished: every slot filled, the `complete` expression matched, or a number within `min` and `max`.",
       "since": null,
       "deprecated": null
     },
@@ -29,7 +29,7 @@
       "name": "raw",
       "type": "string",
       "default": null,
-      "description": "The characters in the slots, without literals.",
+      "description": "The value without literals: the characters in the slots, or the decimal string of a number.",
       "since": null,
       "deprecated": null
     },

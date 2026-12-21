@@ -8,7 +8,7 @@ type Bound = { value: Value; binding: ReturnType<typeof createBinding> }
 const bound = new WeakMap<Element, Bound>()
 
 /**
- * Adds a mask to the element it is placed on, or to the input inside it. The value is a pattern, a kind made by `listMask` or `regexpMask`, or the options of `useInputMask`.
+ * Adds a mask to the element it is placed on, or to the input inside it. The value is a pattern, a kind made by `listMask`, `numberMask` or `regexpMask`, or the options of `useInputMask`.
  */
 export const vInputMask: ObjectDirective<HTMLElement, Value> = {
   deep: true,

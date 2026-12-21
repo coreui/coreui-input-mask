@@ -1,6 +1,8 @@
 export type { MaskKind } from './kind.ts'
 export { listMask } from './list.ts'
 export { compileMask } from './mask.ts'
+export { numberMask } from './number.ts'
+export type { NumberMask, NumberMaskOptions } from './number.ts'
 export type { Mask, MaskOptions, TokenDefinition } from './mask.ts'
 export {
  applyEdit, createState, createStateFromRaw, format, unformat

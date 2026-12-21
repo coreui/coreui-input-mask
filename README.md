@@ -5,9 +5,9 @@ behavior to an `<input>` you already have: no wrapper component, no extra DOM,
 no CSS, no dependencies.
 
 > Work in progress: not published to npm yet. The first release covers fixed
-> patterns, a list of patterns and a regular expression for the whole value,
-> with a React hook, a Vue composable and directive and an Angular directive.
-> Numbers and dates come later.
+> patterns, a list of patterns, a regular expression for the whole value and
+> numbers and currency amounts, with a React hook, a Vue composable and
+> directive and an Angular directive. Dates come later.
 
 ## Usage
 
@@ -46,6 +46,20 @@ format('123456789', '+48 000 000 000')       // '+48 123 456 789'
 unformat('+48 123 456 789', '+48 000 000 000') // '123456789'
 ```
 
+Numbers and currency amounts, shown the way `Intl.NumberFormat` writes them:
+
+```js
+import { createMask, numberMask } from '@coreui/input-mask'
+
+const price = numberMask({ currency: 'USD', min: 0 })
+const mask = createMask(input, price)
+
+mask.formatted // '$1,234.5' once the user has typed 1234.5
+mask.raw       // '1234.5', an exact decimal string
+
+mask.setRaw(price.pad(mask.raw)) // the field shows '$1,234.50'; the library never pads on its own
+```
+
 ## Data attributes
 
 Put the pattern in an attribute and load one file:
@@ -60,7 +74,8 @@ Put the pattern in an attribute and load one file:
 Replace `VERSION` with the release you use. The file masks every `<input>` that
 carries `data-coreui-input-mask` once the document is parsed, wherever the
 script tag stands and also with `defer` or `async`. It adds one global,
-`CoreUIInputMask`, with the same functions as the package:
+`CoreUIInputMask`, with the same functions as the package except
+`numberMask`, which comes in a file of its own (below):
 
 ```js
 document.querySelector('form').addEventListener('submit', () => {
@@ -92,7 +107,10 @@ exports of the package.
   goes on; a field whose new pattern is refused keeps its old mask.
 - A field whose mask your code, or a React, Vue or Angular adapter, created
   first is left alone: do not put the attribute on those.
-- Custom tokens are not read from attributes; use `createMask`.
+- Custom tokens, a list of patterns, a regular expression and a number are not
+  read from attributes; use `createMask`. `numberMask` comes in a second file,
+  `dist/coreui-input-mask-number.min.js`, with the global
+  `CoreUIInputMaskNumber`; load it before or after the main file.
 - Loading the file twice, or next to a bundle that has the library, does not
   mask a field twice.
 

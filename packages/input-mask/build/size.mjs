@@ -10,11 +10,17 @@ const BUDGETS = {
   ],
   createMask: ["import { createMask } from './src/index.ts'; export { createMask }", 6000],
   listMask: ["import { listMask } from './src/index.ts'; export { listMask }", 3500],
+  numberMask: ["import { numberMask } from './src/index.ts'; export { numberMask }", 5000],
   regexpMask: ["import { regexpMask } from './src/index.ts'; export { regexpMask }", 2000]
 }
-const KIND_MODULES = { listMask: 'src/list.ts', regexpMask: 'src/regexp.ts' }
+const KIND_MODULES = { listMask: 'src/list.ts', numberMask: 'src/number.ts', regexpMask: 'src/regexp.ts' }
 const WITHOUT_KINDS = new Set(['format + unformat', 'createMask'])
-const FILES = { 'dist/coreui-input-mask.min.js': 7500, 'dist/coreui-input-mask.esm.min.js': 7500 }
+const FILES = {
+  'dist/coreui-input-mask.min.js': 7500,
+  'dist/coreui-input-mask.esm.min.js': 7500,
+  'dist/coreui-input-mask-number.min.js': 5000,
+  'dist/coreui-input-mask-number.esm.min.js': 5000
+}
 
 let failed = false
 

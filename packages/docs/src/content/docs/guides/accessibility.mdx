@@ -25,6 +25,13 @@ label it as any other field.
   the label; see [Lists & regular expressions](/guides/lists/).
 - **Regular expressions.** A dropped character is silent in Chromium; Safari
   reads the typed character and the value.
+- **Numbers.** A digit that adds or moves a group separator reads in Chromium
+  as the value from the first character that changed (`,234` for the fourth
+  digit of `1,234`). Safari reads the whole value, sometimes after the typed
+  digit, and in `pl-PL` the typed digit and the group at the caret (`5`,
+  `345` for `12 345`). Backspace over a separator reads the same way. A minus
+  typed after the digits puts the sign in front of them, silently in
+  Chromium; Safari reads the new value. See [Numbers & currency](/guides/numbers/).
 - **Rejected characters.** A rejected character is silent for VoiceOver in
   Chromium. Use `onReject` to say so in a live region; see
   [Editing](/guides/editing/#rejected-input).
@@ -34,6 +41,7 @@ label it as any other field.
 ## Measured
 
 VoiceOver on macOS 14, in Chromium 161 and Safari 17.6, once, with and without
-the placeholder, and once for a list of patterns and a regular expression
-(typing and Backspace, no paste). Not measured: how the guide characters are pronounced,
+the placeholder, once for a list of patterns and a regular expression and
+once for numbers (typing and Backspace, no paste; for numbers not a minus typed
+first). Not measured: how the guide characters are pronounced,
 NVDA, JAWS, TalkBack, iOS.

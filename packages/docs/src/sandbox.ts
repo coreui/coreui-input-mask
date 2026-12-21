@@ -15,6 +15,10 @@ export function buildProject(data: ExampleData) {
   const { code, componentName = 'Input Mask', js } = data
   const scripts = [`<script src="${cdn(MASK, 'dist/coreui-input-mask.min.js')}"></script>`]
 
+  if (js?.includes('CoreUIInputMaskNumber')) {
+    scripts.push(`<script src="${cdn(MASK, 'dist/coreui-input-mask-number.min.js')}"></script>`)
+  }
+
   if (js) {
     scripts.push('<script src="index.js"></script>')
   }

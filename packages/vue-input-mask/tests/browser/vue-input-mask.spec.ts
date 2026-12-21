@@ -17,11 +17,12 @@ import {
  afterEach, describe, expect, it, vi
 } from 'vitest'
 import { cdp, server, userEvent } from 'vitest/browser'
-import { listMask } from '@coreui/input-mask'
+import { listMask, numberMask } from '@coreui/input-mask'
 import { type VueInputMaskOptions, useInputMask, vInputMask } from '../../src/index.ts'
 
 const PHONE = '+48 000 000 000'
 const TAX = listMask(['000.000.000-00', '00.000.000/0000-00'])
+const AMOUNT = numberMask({ maximumFractionDigits: 2 })
 let app: App | undefined
 
 const mount = async (component: Component) => {
@@ -69,6 +70,17 @@ describe('kinds', () => {
     await type(composed!, '12345678901')
 
     expect([direct!.value, composed!.value]).toEqual(['12.345.678/9012', '123.456.789-01'])
+  })
+})
+
+describe('number', () => {
+  it('K7 M23 the directive takes a bare number kind and reads a typed comma as the decimal', async () => {
+    const host = await mount(defineComponent(() => () => withDirectives(h('input'), [[vInputMask, AMOUNT]])))
+    const input = host.querySelector('input')!
+
+    await type(input, '1234,5')
+
+    expect(input.value).toBe('1,234.5')
   })
 })
 

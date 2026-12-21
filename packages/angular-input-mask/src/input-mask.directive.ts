@@ -70,11 +70,11 @@ const same = (a: Applied, b: Applied) =>
 })
 export class InputMaskDirective implements ControlValueAccessor, DoCheck, OnDestroy {
   /**
-   * The pattern, a kind made by `listMask` or `regexpMask`, or either with options (`tokens` and `maskPlaceholder` for a pattern only). An empty value removes the mask.
+   * The pattern, a kind made by `listMask`, `numberMask` or `regexpMask`, or either with options (`tokens` and `maskPlaceholder` for a pattern only). An empty value removes the mask.
    */
   readonly cInputMask = input<InputMaskConfig | MaskKind | string | null>()
   /**
-   * What the form control holds: the characters in the slots, or the text of the field.
+   * What the form control holds: the raw value, or the text of the field.
    */
   readonly cInputMaskModel = input<InputMaskModel>('raw')
 
@@ -93,7 +93,7 @@ export class InputMaskDirective implements ControlValueAccessor, DoCheck, OnDest
   })
 
   /**
-   * `true` when every slot is filled; `false` while the field has no mask.
+   * `true` when the value is finished (every slot filled, or a number within `min` and `max`); `false` while the field has no mask.
    */
   readonly complete = computed(() => this.state()?.complete ?? false)
   /**
@@ -101,7 +101,7 @@ export class InputMaskDirective implements ControlValueAccessor, DoCheck, OnDest
    */
   readonly formatted = computed(() => this.state()?.formatted ?? '')
   /**
-   * The characters in the slots, without literals; empty while the field has no mask.
+   * The value without literals (the characters in the slots, or the decimal string of a number); empty while the field has no mask.
    */
   readonly raw = computed(() => this.state()?.raw ?? '')
 
