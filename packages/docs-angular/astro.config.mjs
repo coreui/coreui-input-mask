@@ -9,7 +9,8 @@ const api = fileURLToPath(new URL('src/api', import.meta.url))
 export default defineConfig({
   integrations: [
     angular({
-      transformFilter: (_code, id) => id.includes('/examples/')
+      transformFilter: (_code, id) => id.includes('/examples/'),
+      useAngularHydration: false
     }),
     ...coreuiDocs(),
     mdx()
