@@ -1,6 +1,8 @@
 import { CFormInput } from '@coreui/react'
 import { type MaskState, listMask, numberMask } from '@coreui/input-mask'
 import {
+  type ComponentProps,
+  Fragment,
   type ReactNode,
   StrictMode,
   useCallback,
@@ -218,6 +220,72 @@ describe('useInputMask', () => {
     )
 
     expect(input.value).toBe('PL12')
+  })
+
+  describe.each([
+    ['in a flushed render', flushSync],
+    ['at page load', (mount: () => void) => mount()]
+  ])('controlled start value mounted %s', (_when, mount) => {
+    it.each([
+      [PHONE, '123456789', '+48 123 456 789', ['+48 123 456 789'], ['123456789']],
+      [PHONE, '+48 123 456 789', '+48 123 456 789', [], ['123456789']],
+      ['00', 'x', '', [''], []]
+    ])('A4 A13 reports the text only when it was not formatted, and the raw value, also under StrictMode: %s %s', async (mask, start, formatted, texts, raws) => {
+      const Controlled = ({ seen }: { seen: { raws: string[]; texts: string[] } }) => {
+        const [text, setText] = useState(start)
+        const { ref } = useInputMask({ mask, onValueChange: state => seen.raws.push(state.raw) })
+
+        return (
+          <input
+            ref={ref}
+            value={text}
+            onChange={event => {
+              seen.texts.push(event.currentTarget.value)
+              setText(event.currentTarget.value)
+            }}
+          />
+        )
+      }
+
+      for (const Mode of [Fragment, StrictMode]) {
+        const seen = { raws: [], texts: [] }
+        const container = document.createElement('div')
+        const own = createRoot(container)
+
+        document.body.append(container)
+        mount(() => own.render(<Mode><Controlled seen={seen} /></Mode>))
+        await new Promise(resolve => {
+          setTimeout(resolve, 100)
+        })
+
+        expect(container.querySelector('input')!.value).toBe(formatted)
+        expect(seen).toEqual({ raws, texts })
+        flushSync(() => own.unmount())
+      }
+    })
+  })
+
+  it('A13 reports the raw value when the component makes a new handle on every render', async () => {
+    const seen: string[] = []
+    const Handle = forwardRef<unknown, ComponentProps<'input'>>((props, forwarded) => {
+      const inner = useRef<HTMLInputElement>(null)
+
+      useImperativeHandle(forwarded, () => ({ input: inner.current }))
+
+      return <input ref={inner} {...props} />
+    })
+
+    const Controlled = () => {
+      const [text, setText] = useState('')
+      const { ref } = useInputMask({ mask: PHONE, onValueChange: state => seen.push(state.raw) })
+
+      return <Handle ref={ref} value={text} onChange={event => setText(event.currentTarget.value)} />
+    }
+
+    await type(render(<Controlled />), '1')
+    await expect.poll(() => seen).toEqual(['1'])
+    await userEvent.keyboard('2')
+    await expect.poll(() => seen).toEqual(['1', '12'])
   })
 
   it('A13 reports the raw value after a new mask, a default value and a value written by the parent', async () => {

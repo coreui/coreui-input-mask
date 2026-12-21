@@ -422,6 +422,31 @@ describe('useInputMask', () => {
     expect([input.value, text.value]).toEqual(['+48 555 666', '+48 555 666'])
   })
 
+  it('V5 leaves the model alone for a start value that is formatted', async () => {
+    const written: string[] = []
+    const host = await mount(
+      defineComponent(() => {
+        const field = ref<HTMLInputElement | null>(null)
+
+        useInputMask(field, { mask: PHONE })
+
+        return () =>
+          withDirectives(
+            h('input', {
+              ref: field,
+              'onUpdate:modelValue': (value: string) => written.push(value)
+            }),
+            [[vModelText, '+48 123 456 789']]
+          )
+      })
+    )
+
+    await nextTick()
+
+    expect(host.querySelector('input')!.value).toBe('+48 123 456 789')
+    expect(written).toEqual([])
+  })
+
   it('V2 follows options changed in place', async () => {
     const options = reactive<VueInputMaskOptions>({ mask: '00-00' })
     const host = await mount(
