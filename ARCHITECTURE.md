@@ -215,8 +215,7 @@ pressing either key removes nothing (E5).
 - D5. Resolving a deletion: a selected range is deleted (E4, E5). With a
   collapsed selection the range the browser removed is the one that starts at
   the element's caret; when it holds a token character it is deleted, when it
-  holds only literals the edit is E6 or E7 at the recorded caret, except on a
-  value written from outside as D11 says. This covers
+  holds only literals the edit is E6 or E7 at the recorded caret. This covers
   character, word and line deletion. A value that is not the previous value
   minus that range falls back to the whole-value read of D4.
 - D6. Composition: nothing is reconciled between `compositionstart` and
@@ -287,18 +286,12 @@ pressing either key removes nothing (E5).
   and typing act on it as on the masked text: `+48 412 345 678` written, Delete
   at 3 removes `4` and leaves the caret at 3. In any other written text an
   offset goes where the text reader puts it, after the raw characters before it
-  (the caret after `x` in `12x34` goes after `2`). A
-  deletion that removes no raw character, and after which the characters
-  between the same raw characters still hold, in order, as much of the
-  literal text the mask shows there as before (`x` in `12x34` written into
-  `00-00`, the second `-` of `12--34`, a digit past the end, a space after
-  the `€` of a written `12,31€ ` in fr-FR), takes the value read whole when
-  that leaves the raw value as it was: Backspace after the `x` gives `12-34`,
-  not `13-4`. Every space character (Unicode Zs) matches every other, so a
-  space written where pl-PL shows U+00A0 is that separator. Otherwise it is
-  E6 or E7, as in the masked text (Backspace after the `-` of a written
-  `12-34` gives `13-4`, Delete before the space of a written `12 345,67` in
-  pl-PL gives `1245,67`). When
+  (the caret after `x` in `12x34` goes after `2`). Backspace or Delete with a
+  collapsed selection removes the raw character E6 or E7 removes, also next to
+  a written character the mask does not show: Backspace after the `x` of a
+  written `12x34` in `00-00` removes `2` (`13-4`). A page that writes the
+  element's value calls `sync()` after it, so the field shows the text the mask
+  reads before the user edits it. When
   the text reader reads such a value as empty although it holds characters (a
   number the mask cannot read, `12.3456` in a field with two fraction digits;
   a pattern's placeholder guide or literals alone), the edit is attributed

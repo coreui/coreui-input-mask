@@ -3,7 +3,7 @@ import {
 } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import {
- createMask, listMask, numberMask, regexpMask
+ createMask, listMask, numberMask
 } from '../../src/index.ts'
 import type { InputMaskOptions, MaskState } from '../../src/index.ts'
 
@@ -746,50 +746,39 @@ describe('writes from outside', () => {
     expect(caret(input)).toEqual([5, 9])
   })
 
-  it('D11 removes only a character the mask does not show when Backspace or Delete takes it from a written value', async () => {
-    const backspace = setup('00-00')
-
-    backspace.input.focus()
-    backspace.input.value = '12x34'
-    backspace.input.setSelectionRange(3, 3)
-    await userEvent.keyboard('{Backspace}')
-
-    expect([backspace.input.value, backspace.mask.raw]).toEqual(['12-34', '1234'])
-    expect(caret(backspace.input)).toEqual([2, 2])
-
-    const forward = setup('00-00')
-
-    forward.input.focus()
-    forward.input.value = '12x34'
-    forward.input.setSelectionRange(2, 2)
-    await userEvent.keyboard('{Delete}')
-
-    expect([forward.input.value, forward.mask.raw]).toEqual(['12-34', '1234'])
-    expect(caret(forward.input)).toEqual([2, 2])
-  })
-
-  it('D11 removes a written character the mask does not show also where the mask shows the same character', async () => {
-    const cases: Array<[string | InputMaskOptions, string, number, string, string, number]> = [
-      ['00-00', '12341', 5, '{Backspace}', '12-34', 5],
-      ['00-00', '12--34', 4, '{Backspace}', '12-34', 2],
-      ['00-00', '12--34', 3, '{Delete}', '12-34', 2],
-      [{ mask: '00-00', maskPlaceholder: '_' }, '1_23', 2, '{Backspace}', '12-3_', 1],
-      [{ mask: regexpMask({ accept: /[1-9]\d*/, complete: /[1-9]\d*/ }) }, '0120', 0, '{Delete}', '120', 0],
-      [{ mask: listMask(['000-000', '000-000-000']) }, '123x456', 4, '{Backspace}', '123-456', 3],
-      ['(000) 000-0000', '(123\u{A0})456-7890', 5, '{Backspace}', '(123) 456-7890', 4]
+  it('D11 removes the digit next to a written character the mask does not show, as next to a literal', async () => {
+    const cases: Array<[string | InputMaskOptions, string, number, string, string, string, number]> = [
+      ['00-00', '12x34', 3, '{Backspace}', '13-4', '134', 1],
+      ['00-00', '12x34', 2, '{Delete}', '12-4', '124', 2],
+      [{ mask: numberMask() }, '1 234', 2, '{Backspace}', '234', '234', 0]
     ]
 
-    for (const [options, written, at, key, expected, after] of cases) {
-      const { input } = setup(options)
+    for (const [options, written, at, key, value, raw, after] of cases) {
+      const { input, mask } = setup(options)
 
       input.focus()
       input.value = written
       input.setSelectionRange(at, at)
       await userEvent.keyboard(key)
 
-      expect([written, key, input.value, input.selectionStart]).toEqual([written, key, expected, after])
+      expect([written, key, input.value, mask.raw, input.selectionStart]).toEqual([written, key, value, raw, after])
       document.body.replaceChildren()
     }
+  })
+
+  it('D11 edits a written value after sync() as the masked text', async () => {
+    const { input, mask } = setup('00-00')
+
+    input.value = '12x34'
+    mask.sync()
+
+    expect(input.value).toBe('12-34')
+
+    input.focus()
+    input.setSelectionRange(5, 5)
+    await userEvent.keyboard('{Backspace}')
+
+    expect([input.value, mask.raw, input.selectionStart]).toEqual(['12-3', '123', 4])
   })
 
   it('D11 keeps the raw value when selected characters the mask does not show are deleted from a written value', async () => {

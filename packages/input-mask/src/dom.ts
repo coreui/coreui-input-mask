@@ -126,41 +126,7 @@ const spliced = (previous: string, value: string, start: number, end: number) =>
     undefined
 }
 
-const span = (text: string, index: (offset: number) => number, from: number, to: number) => {
-  const boundary = index(from)
-  let start = from
-  let end = to
-
-  while (start > 0 && index(start - 1) === boundary) {
-    start--
-  }
-
-  while (end < text.length && index(end) === boundary) {
-    end++
-  }
-
-  return [start, end] as const
-}
-
 const plain = (text: string) => text.replaceAll(SPACES, ' ')
-
-const glyphs = (text: string) => [...plain(text)]
-
-const common = (chars: string[], shown: string[]) => {
-  let previous = shown.map(() => 0)
-
-  for (const char of chars) {
-    const row: number[] = []
-
-    for (const [index, other] of shown.entries()) {
-      row.push(char === other ? (previous[index - 1] ?? 0) + 1 : Math.max(previous[index]!, row[index - 1] ?? 0))
-    }
-
-    previous = row
-  }
-
-  return previous.at(-1) ?? 0
-}
 
 const removedRange = (previous: string, value: string, caret: number) => {
   const removed = previous.length - value.length
@@ -350,31 +316,6 @@ export function createMask(
     }
   }
 
-  const unshown = (
-    base: MaskState,
-    foreign: string | undefined,
-    at: (offset: number) => number,
-    range: { start: number; end: number },
-    caret: number
-  ) => {
-    if (foreign === undefined) {
-      return
-    }
-
-    const [start, end] = span(foreign, offset => rawIndex(mask, base.raw, at(offset)), range.start, range.end)
-    const [from, to] = span(base.formatted, offset => rawIndex(mask, base.raw, offset), at(range.start), at(range.start))
-    const shown = glyphs(base.formatted.slice(from, to))
-    const left = glyphs(foreign.slice(start, range.start) + foreign.slice(range.end, end))
-
-    if (common(left, shown) < common(glyphs(foreign.slice(start, end)), shown)) {
-      return
-    }
-
-    const whole = createState(mask, element.value, caret)
-
-    return whole.raw === base.raw ? whole : undefined
-  }
-
   const resolve = (base: MaskState, { type, start, end, foreign }: Transaction): MaskState => {
     const { value } = element
     const previous = foreign ?? base.formatted
@@ -388,12 +329,6 @@ export function createMask(
 
       if (range && spliced(previous, value, range.start, range.end) === '') {
         if (rawIndex(mask, base.raw, at(range.start)) === rawIndex(mask, base.raw, at(range.end))) {
-          const kept = unshown(base, foreign, at, range, caret)
-
-          if (kept) {
-            return kept
-          }
-
           return start === end ?
             applyEdit(mask, base, {
                 type: type.includes('Forward') ? 'deleteForward' : 'deleteBackward'
