@@ -2,7 +2,9 @@ import {
  afterEach, describe, expect, it, vi
 } from 'vitest'
 import { userEvent } from 'vitest/browser'
-import { createMask, listMask, regexpMask } from '../../src/index.ts'
+import {
+ createMask, listMask, numberMask, regexpMask
+} from '../../src/index.ts'
 import type { InputMaskOptions, MaskState } from '../../src/index.ts'
 
 const PHONE = '+48 000 000 000'
@@ -823,6 +825,15 @@ describe('writes from outside', () => {
     expect([input.value, mask.raw]).toEqual(['+48 412 456 78', '41245678'])
     expect(caret(input)).toEqual([7, 7])
 
+    const after = setup('+48 000 000 000')
+
+    after.input.focus()
+    after.input.value = '+48 412\u{A0}345 678'
+    after.input.setSelectionRange(8, 8)
+    await userEvent.keyboard('{Delete}')
+
+    expect([after.input.value, after.mask.raw, ...caret(after.input)]).toEqual(['+48 412 456 78', '41245678', 8, 8])
+
     const invisible = setup('00 00')
 
     invisible.input.focus()
@@ -831,6 +842,85 @@ describe('writes from outside', () => {
     await userEvent.keyboard('{Delete}')
 
     expect([invisible.input.value, invisible.mask.raw]).toEqual(['12 4', '124'])
+  })
+
+  const copies: Array<[string, string | InputMaskOptions, string]> = [
+    ['a pattern with a prefix', PHONE, '412345678'],
+    ['a pattern with literal runs', '(000) 000-0000', '1234567890'],
+    ['a repeated literal', '00--00', '1234'],
+    ['a placeholder', { mask: '00-00', maskPlaceholder: '_' }, '1'],
+    ['a digit literal', '04-00', '423'],
+    ['a placeholder guide', { mask: '00/00/0000', maskPlaceholder: 'dd/mm/yyyy' }, '1203'],
+    ['a list', { mask: listMask(['000-000', '000-000-000']) }, '123456789'],
+    ['a fr-FR amount', { mask: numberMask({ locale: 'fr-FR', currency: 'EUR' }) }, '1234.5'],
+    ['a pl-PL number', { mask: numberMask({ locale: 'pl-PL', maximumFractionDigits: 2 }) }, '-12345.67'],
+    ['a number with a prefix and a suffix', { mask: numberMask({ prefix: 'USD ', suffix: ' kg' }) }, '-12']
+  ]
+
+  it.each(copies)('D11 edits a written copy of the masked text the way it edits the masked text, caret included: %s', async (_name, options, raw) => {
+    const play = async (written: string | undefined, at: number, key: string, spaces = false) => {
+      const { input, mask } = setup(options)
+
+      input.focus()
+      mask.setRaw(raw)
+
+      if (written !== undefined) {
+        mask.setRaw('')
+        input.value = written
+      }
+
+      input.setSelectionRange(at, at)
+      await userEvent.keyboard(key)
+
+      const result = [spaces ? input.value.replaceAll(/\p{Zs}/gu, ' ') : input.value, mask.raw, ...caret(input)]
+
+      document.body.replaceChildren()
+
+      return result
+    }
+
+    const { input, mask } = setup(options)
+
+    mask.setRaw(raw)
+
+    const shown = input.value
+
+    document.body.replaceChildren()
+
+    for (const text of new Set([shown, shown.replaceAll(/\p{Zs}/gu, ' ')])) {
+      for (let at = 0; at <= text.length; at++) {
+        for (const key of ['{Backspace}', '{Delete}', '7']) {
+          const spaces = text !== shown
+          const masked = await play(undefined, at, key, spaces)
+
+          expect([text, at, key, ...await play(text, at, key, spaces)]).toEqual([text, at, key, ...masked])
+        }
+      }
+    }
+  })
+
+  it('D11 maps a selection on a written copy of the masked text unchanged and on other written text after the raw characters before it', async () => {
+    const { input, other, mask } = setup('04-00')
+
+    other.value = '4-5'
+    other.focus()
+    other.select()
+    await userEvent.copy()
+    input.focus()
+    input.value = '44-23'
+    input.setSelectionRange(1, 4)
+    await userEvent.paste()
+
+    expect([input.value, mask.raw]).toEqual(['44-53', '453'])
+
+    const euro = setup({ mask: numberMask({ locale: 'fr-FR', currency: 'EUR' }) })
+
+    euro.input.focus()
+    euro.input.value = '12,31\u{A0}€ '
+    euro.input.setSelectionRange(7, 8)
+    await userEvent.keyboard('-')
+
+    expect([euro.input.value, euro.mask.raw]).toEqual(['-12,31\u{A0}€', '-12.31'])
   })
 
   it('D11 does not read written literals as data after a deletion', async () => {
