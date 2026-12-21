@@ -580,7 +580,10 @@ Forms talk to the mask and not to the field.
   `cInputMaskValueChange` (the state) and `cInputMaskReject`
   (`{ text, state }`), both for edits of the user only. Signals on the
   instance, current after every write, edit and change of the mask:
-  `formatted`, `raw`, `complete`. Without a mask they are empty.
+  `formatted`, `raw`, `complete`. Without a mask they are empty. The directive
+  sets no validity: the page reads `complete()`, as with a plain input. The
+  signals describe the field, not the control, which can hold a written value
+  the field does not show (N3) or lag until blur (N8).
 - N2. **Attach.** The mask is created when the inputs are first read, in the
   browser only, outside the Angular zone. A changed `mask`, `tokens` or
   `maskPlaceholder` (by identity) calls `update()` with all three. An empty mask
@@ -636,18 +639,6 @@ Forms talk to the mask and not to the field.
   state.
 - N13. **Destroy.** Destroying the directive destroys the mask.
 - N14. Angular 22. The composition rules are driven in Chromium only.
-- N15. **Validator.** `inputMaskValidator(mask, model = 'raw')` returns a
-  `ValidatorFn` for the `validators` of a control; the directive validates
-  nothing by itself. `mask` is what `cInputMask` takes; without a mask
-  everything passes, and a mask the core refuses throws when the validator is
-  created. The validator keeps that mask: for another mask make another
-  validator. An empty value passes; a value that is not a string is read as
-  `String(value)`. In `raw` mode a value passes when it is a raw value that
-  fills every slot. In `formatted` mode the value is first read as the text the
-  field sends, and passes when that text is complete; a value that is not such
-  text passes as bare characters that fill every slot. Otherwise the error is
-  `{ inputMask: { mask, value } }` with the pattern and the value as text. A
-  value that is too long or holds characters the mask rejects fails.
 
 ## 12. Declarative initialisation and the script-tag build
 
@@ -725,8 +716,8 @@ createMask(taxId, { mask: listMask(['000.000.000-00', '00.000.000/0000-00']) })
 createMask(pin, { mask: regexpMask({ accept: /\d{0,4}/, complete: /\d{4}/ }) })
 ```
 
-Everywhere a mask is taken (`createMask`, `update`, the pure API, the adapters,
-the Angular validator) it may be a pattern string or a **kind** made by
+Everywhere a mask is taken (`createMask`, `update`, the pure API, the adapters)
+it may be a pattern string or a **kind** made by
 `listMask`, `regexpMask` or `numberMask` (section 14); the pure API also takes a
 compiled pattern, as before. Attributes take a pattern only (I1): a kind is set from script.
 
@@ -815,8 +806,7 @@ to every pattern.
   character for a removal.
 - L7. **Whole values.** The text reader (`createState`, `setValue`, an initial
   value, a form reset, a value written from outside, `format`) reads with R3,
-  the formatted reader (D4 when the field held characters, `unformat`, the
-  Angular validator in `formatted` mode) with R2, both ranked by L3. The data
+  the formatted reader (D4 when the field held characters, `unformat`) with R2, both ranked by L3. The data
   reader (`createStateFromRaw`, `setRaw`, `update`) keeps a `raw` some pattern
   holds as it is; otherwise every pattern reads it with R1 and the one that
   keeps the most wins, then list order.
@@ -826,8 +816,8 @@ to every pattern.
   Free text can also fit several patterns in ways no ranking settles: with
   `['+1 000', '00000']` the text `1234` reads as `+1 234`, complete, although
   `00000` shows `1234` exactly.
-  This is an exception to the round trip of section 7 and to the agreement of
-  N15 with the field: validate the raw value when the difference matters.
+  This is an exception to the round trip of section 7: read the raw value when
+  the difference matters.
 - L9. **Order is the page's.** The list is not sorted. A pattern is never shown
   when an earlier one holds every raw value it can hold (`0000` before `000`);
   the docs say so, the library does not detect it. Literals never choose a
@@ -875,23 +865,13 @@ to every pattern.
 - K7. The DOM adapter, the declarative layer and the React, Vue and Angular
   adapters reach a kind only through the operations of K1; a pattern string is
   compiled as before. Where an adapter takes a bare pattern string (Angular
-  `cInputMask` and its validator, the Vue directive), it takes a bare kind too.
+  `cInputMask`, the Vue directive), it takes a bare kind too.
   When D4 reads a whole value into a kind, and when an edit begins on a value
   written from outside (D11) that is not the text the mask shows for it, the
   caret goes after the raw characters the winning reading took from the text
   left of the element's caret; the part left of the caret is not read on its
   own. `sync()` places the caret as for a
   pattern.
-- K8. The Angular validator (N15) takes a kind; its error carries the mask as
-  given. A list: in `raw` mode the value passes when some pattern holds it and
-  its shown pattern is full. In `formatted` mode, as in N15, a value its reading
-  by L7 shows exactly passes when that reading is complete, and any other value
-  passes as bare characters some pattern holds and fills. A
-  regular expression: a value passes, in either mode, when `accept` takes it
-  whole and `complete` matches it; a value the filter of X3 would change fails.
-  A number: M24; the validator tells it by its `type`, the one place an adapter
-  reads more of a kind than its operations, because the reading of N15 would
-  judge an amount the field does not show (`1.234` in `de-DE`).
 - K9. Screen readers, measured once with VoiceOver on macOS 14 (Chromium 161,
   Safari 17.6): when a list switches patterns, Chromium reads the value from the
   first changed character (`.345.678/9012`) and Safari the typed character and
@@ -911,7 +891,7 @@ createMask(price, { mask: amount })
 amount.pad(instance.raw) // '5' → '5.00', for the page to write back
 ```
 
-`numberMask(options?)` makes a kind (section 13: K1 to K9 apply) of `type:
+`numberMask(options?)` makes a kind (section 13: K1 to K7 and K9 apply) of `type:
 'number'`. The value is an exact decimal string; the field shows it the way
 `Intl.NumberFormat` shows a number in the locale, and every edit is applied to
 the value, never to the text.
@@ -1210,14 +1190,6 @@ sign included when selected.
   without negatives, and `text` when a minus has to be typed on an iPhone,
   whose numeric and decimal keyboards have no minus key (Base UI
   `NumberFieldRoot.tsx:264-278`, React Aria `useNumberField.ts:206-230`).
-- M24. **Angular validator** (K8 for numbers; for a number kind this replaces
-  the reading of N15). Empty passes. In `raw` mode the value passes when the
-  data reader keeps it (M9, also as it drops zeros at the end of the fraction:
-  `5.00` in a JPY field is `5`) and the result is complete (M5); in
-  `formatted` mode when the text reader (M10) reads it to a complete value
-  (`12,5` in `en-US` is `12.5`). Each mode reads the value the way the
-  directive writes it (N3), so the validator judges the amount the field
-  shows.
 - M25. **Screen readers.** The mask announces nothing, as for patterns.
   Measured once, VoiceOver on macOS 14.8.2 in Chromium 161 and Safari 17.6: a
   digit that adds or moves a group separator reads in Chromium as the value
