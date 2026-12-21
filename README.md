@@ -114,6 +114,24 @@ exports of the package.
 - Loading the file twice, or next to a bundle that has the library, does not
   mask a field twice.
 
+The classic files define the two globals; the `.esm.min.js` modules define
+none. Your own scripts can take the types of the globals from the package, at
+the version of the files you load:
+
+```js
+/// <reference types="@coreui/input-mask/global" />
+/// <reference types="@coreui/input-mask/global-number" />
+```
+
+The same names can go into `compilerOptions.types` of a `tsconfig.json` or
+`jsconfig.json`. On TypeScript 5 that list also stops the `@types` packages
+that load by themselves, so list those too; with `typeRoots` set only the
+reference finds them. Take `global-number` only when your pages load
+`dist/coreui-input-mask-number.min.js`: a reference in one file declares the
+global for the whole project. Both are types only, with nothing to import, and
+resolve through the package's `exports`, which `moduleResolution` `node16`,
+`nodenext` and `bundler` read.
+
 ## React
 
 ```tsx

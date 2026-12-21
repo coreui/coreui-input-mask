@@ -44,6 +44,12 @@
     "./auto": {
       "types": "./dist/auto.d.ts",
       "default": "./dist/auto.js"
+    },
+    "./global": {
+      "types": "./dist/global.d.ts"
+    },
+    "./global-number": {
+      "types": "./dist/global-number.d.ts"
     }
   },
   "scripts": {
@@ -51,7 +57,7 @@
     "size": "node build/size.mjs",
     "test": "npm-run-all typecheck build test-types test-unit test-browser",
     "test-browser": "node build/bundle.mjs && vitest run --project browser",
-    "test-types": "tsc --project tests/types/tsconfig.node16.json && tsc --project tests/types/tsconfig.bundler.json",
+    "test-types": "tsc --project tests/types/tsconfig.node16.json && tsc --project tests/types/tsconfig.bundler.json && tsc --project tests/types/tsconfig.nodenext.json",
     "test-unit": "vitest run --project unit",
     "typecheck": "tsc --project tsconfig.json"
   },

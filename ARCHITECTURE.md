@@ -698,6 +698,19 @@ Forms talk to the mask and not to the field.
   mask a field twice and either copy can update or look up a field. What is
   stored under these keys is the public `InputMask`; a release that changes it
   incompatibly takes new keys.
+- I9. **Types of the globals.** `@coreui/input-mask/global` declares the global
+  `CoreUIInputMask` as the exports of the main script-tag file, read-only
+  because the file defines them as getters, and
+  `@coreui/input-mask/global-number` declares `CoreUIInputMaskNumber` the same
+  way for the number file; the `.esm.min.js` modules define no global. They are
+  two entries, so a project that loads only the main file does not see
+  `CoreUIInputMaskNumber` as declared. They carry types only: a project takes
+  them with `/// <reference types="…" />` or `compilerOptions.types`, and
+  nothing is imported at run time. A declaration holds for the whole project,
+  not for the file that references it. They resolve through `exports`, which
+  `moduleResolution` `node16`, `nodenext` and `bundler` read. A project that
+  sets `typeRoots` finds them by the reference only: TypeScript then looks for
+  the names of `compilerOptions.types` in those folders alone.
 
 ## 13. Mask kinds: a list of patterns and a regular expression
 

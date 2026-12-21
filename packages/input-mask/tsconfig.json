@@ -26,6 +26,8 @@
     "vitest.config.ts"
   ],
   "exclude": [
+    "src/global.ts",
+    "src/global-number.ts",
     "tests/types"
   ]
 }
