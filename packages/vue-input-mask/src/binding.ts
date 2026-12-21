@@ -4,7 +4,7 @@ import {
 
 export type VueInputMaskOptions = Omit<InputMaskOptions, 'onValueChange'> & {
   /**
-   * Called when the raw value changes: after a user edit, undo or redo, and also for a default value, a new mask or a value the model writes.
+   * Called after a user edit, undo or redo that changes the raw value, and also when a default value, a new mask or a value the model writes changes the formatted text, the raw value or whether it is complete.
    */
   onValueChange?: (state: MaskState) => void
   /**
@@ -14,6 +14,12 @@ export type VueInputMaskOptions = Omit<InputMaskOptions, 'onValueChange'> & {
 }
 
 type Applied = Pick<InputMaskOptions, 'mask' | 'tokens' | 'maskPlaceholder'>
+type Reported = Pick<MaskState, 'formatted' | 'raw' | 'complete'>
+
+const EMPTY: Reported = { formatted: '', raw: '', complete: false }
+
+const changed = (state: Reported, reported: Reported) =>
+  state.formatted !== reported.formatted || state.raw !== reported.raw || state.complete !== reported.complete
 
 const SUPPORTED = [
   'input:not([type])',
@@ -61,7 +67,7 @@ export function createBinding(read: () => VueInputMaskOptions) {
   let instance: InputMask | undefined
   let element: HTMLInputElement | undefined
   let current: Applied | undefined
-  let reported = ''
+  let reported: Reported = EMPTY
 
   const deliver = (from: InputMask, call: () => void) => {
     setTimeout(() => {
@@ -82,10 +88,10 @@ export function createBinding(read: () => VueInputMaskOptions) {
 
     const from = instance
 
-    if (from && from.raw !== reported) {
+    if (from && changed(from.state, reported)) {
       const { state } = from
 
-      reported = state.raw
+      reported = state
       deliver(from, () => read().onValueChange?.(state))
     }
   }
@@ -94,7 +100,7 @@ export function createBinding(read: () => VueInputMaskOptions) {
     instance?.destroy()
     instance = undefined
     element = undefined
-    reported = ''
+    reported = EMPTY
   }
 
   const attach = (found: HTMLInputElement) => {
@@ -103,7 +109,7 @@ export function createBinding(read: () => VueInputMaskOptions) {
       const created: InputMask = createMask(found, {
         ...next,
         onValueChange(state) {
-          reported = state.raw
+          reported = state
           deliver(created, () => read().onValueChange?.(state))
         },
         onReject: (text, state) => deliver(created, () => read().onReject?.(text, state))

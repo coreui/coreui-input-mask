@@ -7,7 +7,7 @@ import {
 
 export type UseInputMaskOptions = Omit<InputMaskOptions, 'onValueChange'> & {
   /**
-   * Called when the raw value changes: after a user edit, undo or redo, and also for a default value, a new mask or a value set from outside.
+   * Called after a user edit, undo or redo that changes the raw value, and also when a default value, a new mask or a value set from outside changes the formatted text, the raw value or whether it is complete.
    */
   onValueChange?: (state: MaskState) => void
   /**
@@ -25,6 +25,12 @@ export type UseInputMaskResult = {
 
 type Attached = { element: HTMLInputElement; instance: InputMask; initial?: string }
 type Detached = { element: HTMLInputElement; raw: string; formatted: string }
+type Reported = Pick<MaskState, 'formatted' | 'raw' | 'complete'>
+
+const EMPTY: Reported = { formatted: '', raw: '', complete: false }
+
+const changed = (state: Reported, reported: Reported) =>
+  state.formatted !== reported.formatted || state.raw !== reported.raw || state.complete !== reported.complete
 
 const SUPPORTED = ['text', 'tel', 'search', 'url', 'password']
   .map(type => `input[type="${type}"]`)
@@ -72,7 +78,7 @@ export function useInputMask(options: UseInputMaskOptions): UseInputMaskResult {
   const committed = useRef(options)
   const attached = useRef<Attached | null>(null)
   const detached = useRef<Detached | null>(null)
-  const reported = useRef('')
+  const reported = useRef<Reported>(EMPTY)
 
   const deliver = (instance: InputMask, call: () => void) => {
     setTimeout(() => {
@@ -91,7 +97,7 @@ export function useInputMask(options: UseInputMaskOptions): UseInputMaskResult {
       tokens,
       maskPlaceholder,
       onValueChange(state) {
-        reported.current = state.raw
+        reported.current = state
         deliver(instance, () => committed.current.onValueChange?.(state))
       },
       onReject: (text, state) => deliver(instance, () => committed.current.onReject?.(text, state))
@@ -118,10 +124,10 @@ export function useInputMask(options: UseInputMaskOptions): UseInputMaskResult {
         report(element, previous)
       }
 
-      if (instance.raw !== reported.current) {
-        const { state } = instance
+      const { state } = instance
 
-        reported.current = state.raw
+      if (changed(state, reported.current)) {
+        reported.current = state
         deliver(instance, () => committed.current.onValueChange?.(state))
       }
     })

@@ -21,8 +21,9 @@ that is not formatted is formatted in the field and written back to the model.
 A rejected character leaves the model as it was. This is checked with a plain
 string model; the `.lazy`, `.trim` and `.number` modifiers are not.
 
-`onValueChange` also reports the raw value when it changes without an edit: a
-default value, a new mask, a value the model writes.
+`onValueChange` also reports a change made without an edit: a default value,
+a new mask or a value the model writes that changes the formatted text, the raw
+value or whether it is complete.
 
 ## Reset
 

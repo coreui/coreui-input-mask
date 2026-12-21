@@ -20,6 +20,8 @@ import { type UseInputMaskOptions, useInputMask } from '../../src/index.ts'
 const PHONE = '+48 000 000 000'
 const TAX = listMask(['000.000.000-00', '00.000.000/0000-00'])
 const AMOUNT = numberMask({ currency: 'USD' })
+const UP_TO_100 = numberMask({ max: 100 })
+const UP_TO_10 = numberMask({ max: 10 })
 let root: Root | undefined
 
 const render = (ui: ReactNode) => {
@@ -247,6 +249,76 @@ describe('useInputMask', () => {
     document.querySelector('button')!.click()
     await expect.poll(() => input.value).toBe('+48 600 700 800')
     await expect.poll(() => seen.at(-1)).toBe('600700800')
+  })
+
+  it('A13 reports a new mask that changes only whether the value is complete, how it is shown or the raw value', async () => {
+    const seen: string[] = []
+    const Reported = ({ mask }: Pick<UseInputMaskOptions, 'mask'>) => {
+      const { ref } = useInputMask({
+        mask,
+        onValueChange: state => seen.push(`${state.formatted}|${state.raw}|${state.complete}`)
+      })
+
+      return <input ref={ref} />
+    }
+
+    let input = render(<Reported mask={PHONE} />)
+
+    await type(input, '123456789')
+    await expect.poll(() => seen.at(-1)).toBe('+48 123 456 789|123456789|true')
+
+    render(<Reported mask="+48 000 000 0000" />)
+    await expect.poll(() => seen.at(-1)).toBe('+48 123 456 789|123456789|false')
+
+    render(<Reported mask="+48-000-000-0000" />)
+    await expect.poll(() => seen.at(-1)).toBe('+48-123-456-789|123456789|false')
+
+    await userEvent.keyboard('{ArrowLeft}')
+    const count = seen.length
+
+    render(<Reported mask="+48-000-000-00000" />)
+    await new Promise(resolve => {
+      setTimeout(resolve, 50)
+    })
+
+    expect(seen).toHaveLength(count)
+
+    input = render(<Reported key="short" mask="000" />)
+    await type(input, '123')
+    await expect.poll(() => seen.at(-1)).toBe('123|123|true')
+
+    render(<Reported key="short" mask="003" />)
+    await expect.poll(() => seen.at(-1)).toBe('123|12|true')
+
+    input = render(<Reported key="number" mask={UP_TO_100} />)
+    await type(input, '50')
+    await expect.poll(() => seen.at(-1)).toBe('50|50|true')
+
+    render(<Reported key="number" mask={UP_TO_10} />)
+    await expect.poll(() => seen.at(-1)).toBe('50|50|false')
+
+    render(<Reported key="number" mask={UP_TO_100} />)
+    await expect.poll(() => seen.at(-1)).toBe('50|50|true')
+  })
+
+  it('A13 calls nothing at attach for an empty field, with a placeholder or a number mask', async () => {
+    const seen: string[] = []
+    const Empty = ({ mask, maskPlaceholder }: Pick<UseInputMaskOptions, 'mask' | 'maskPlaceholder'>) => {
+      const { ref } = useInputMask({ mask, maskPlaceholder, onValueChange: state => seen.push(state.formatted) })
+
+      return <input ref={ref} />
+    }
+
+    render(<Empty key="date" mask="00/00/0000" maskPlaceholder="_" />)
+    await new Promise(resolve => {
+      setTimeout(resolve, 50)
+    })
+    render(<Empty key="amount" mask={AMOUNT} />)
+    await new Promise(resolve => {
+      setTimeout(resolve, 50)
+    })
+
+    expect(seen).toEqual([])
   })
 
   it('A3 causes no render of its own while the user types', async () => {

@@ -23,6 +23,8 @@ import { type VueInputMaskOptions, useInputMask, vInputMask } from '../../src/in
 const PHONE = '+48 000 000 000'
 const TAX = listMask(['000.000.000-00', '00.000.000/0000-00'])
 const AMOUNT = numberMask({ maximumFractionDigits: 2 })
+const UP_TO_100 = numberMask({ max: 100 })
+const UP_TO_10 = numberMask({ max: 10 })
 let app: App | undefined
 
 const mount = async (component: Component) => {
@@ -771,6 +773,93 @@ describe('after review', () => {
     await tick()
 
     expect([input.value, text.value, raw.value]).toEqual(['99-111', '99-111', '99111'])
+  })
+
+  it('V6 reports a new mask that changes only whether the value is complete, how it is shown or the raw value', async () => {
+    const seen: string[] = []
+    const report = async (mask: VueInputMaskOptions['mask'], text: string) => {
+      const current = ref(mask)
+      const host = await mount(
+        defineComponent(() => {
+          const field = ref<HTMLInputElement | null>(null)
+
+          useInputMask(field, () => ({
+            mask: current.value,
+            onValueChange: state => seen.push(`${state.formatted}|${state.raw}|${state.complete}`)
+          }))
+
+          return () => h('input', { ref: field })
+        })
+      )
+
+      await type(host.querySelector('input')!, text)
+      await tick()
+
+      return async (next: VueInputMaskOptions['mask']) => {
+        current.value = next
+        await nextTick()
+        await tick()
+      }
+    }
+
+    const phone = await report(PHONE, '123456789')
+
+    expect(seen.at(-1)).toBe('+48 123 456 789|123456789|true')
+
+    await phone('+48 000 000 0000')
+
+    expect(seen.at(-1)).toBe('+48 123 456 789|123456789|false')
+
+    await phone('+48-000-000-0000')
+
+    expect(seen.at(-1)).toBe('+48-123-456-789|123456789|false')
+
+    await userEvent.keyboard('{ArrowLeft}')
+    const count = seen.length
+
+    await phone('+48-000-000-00000')
+
+    expect(seen).toHaveLength(count)
+
+    const short = await report('000', '123')
+
+    expect(seen.at(-1)).toBe('123|123|true')
+
+    await short('003')
+
+    expect(seen.at(-1)).toBe('123|12|true')
+
+    const amount = await report(UP_TO_100, '50')
+
+    expect(seen.at(-1)).toBe('50|50|true')
+
+    await amount(UP_TO_10)
+
+    expect(seen.at(-1)).toBe('50|50|false')
+
+    await amount(UP_TO_100)
+
+    expect(seen.at(-1)).toBe('50|50|true')
+  })
+
+  it('V6 calls nothing at attach for an empty field, with a placeholder or a number mask', async () => {
+    const seen: string[] = []
+
+    for (const options of [{ mask: '00/00/0000', maskPlaceholder: '_' }, { mask: AMOUNT }]) {
+      await mount(
+        defineComponent(() => {
+          const field = ref<HTMLInputElement | null>(null)
+
+          useInputMask(field, () => ({ ...options, onValueChange: state => seen.push(state.formatted) }))
+
+          return () => h('input', { ref: field })
+        })
+      )
+    }
+
+    await tick()
+
+    expect(seen).toEqual([])
   })
 
   it('V6 does not call a callback after the mask is gone', async () => {
