@@ -1,10 +1,12 @@
 # @coreui/react-input-mask
 
-React hook for [CoreUI Input Mask](../../README.md). It adds a mask to an input
+React hook for [CoreUI Input Mask](https://github.com/coreui/coreui-input-mask#readme). It adds a mask to an input
 you already render: a native `<input>`, CoreUI's `CFormInput` or another
 component that exposes its input.
 
-> Work in progress: not published to npm yet.
+```sh
+npm install @coreui/react-input-mask
+```
 
 ```tsx
 import { useInputMask } from '@coreui/react-input-mask'

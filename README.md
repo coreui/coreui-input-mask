@@ -4,10 +4,20 @@ Headless input masking for native inputs and any component library. It adds
 behavior to an `<input>` you already have: no wrapper component, no extra DOM,
 no CSS, no dependencies.
 
-> Work in progress: not published to npm yet. The first release covers fixed
-> patterns, a list of patterns, a regular expression for the whole value and
-> numbers and currency amounts, with a React hook, a Vue composable and
-> directive and an Angular directive. Dates come later.
+Fixed patterns, a list of patterns, a regular expression for the whole value,
+numbers and currency amounts, with a React hook, a Vue composable and directive
+and an Angular directive.
+
+| Package | For |
+| --- | --- |
+| `@coreui/input-mask` | JavaScript, any framework, script tag |
+| `@coreui/react-input-mask` | React 18 and 19 |
+| `@coreui/vue-input-mask` | Vue 3.4 and later |
+| `@coreui/angular-input-mask` | Angular 22 |
+
+```sh
+npm install @coreui/input-mask
+```
 
 ## Usage
 

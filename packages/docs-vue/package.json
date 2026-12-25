@@ -1,7 +1,7 @@
 {
   "name": "@coreui/vue-input-mask-docs",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
   "scripts": {
     "clean": "rimraf dist",
@@ -14,8 +14,8 @@
     "@astrojs/vue": "^7.1.7",
     "@coreui/astro-docs": "^0.1.22",
     "@coreui/coreui": "^5.10.0",
-    "@coreui/input-mask": "0.0.0",
-    "@coreui/vue-input-mask": "0.0.0",
+    "@coreui/input-mask": "0.1.0",
+    "@coreui/vue-input-mask": "0.1.0",
     "astro": "^7.5.2",
     "rimraf": "^6.1.5",
     "sass": "^1.109.0",

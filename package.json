@@ -1,7 +1,7 @@
 {
   "name": "@coreui/input-mask-workspace",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "homepage": "https://coreui.io",
   "author": "The CoreUI Team (https://github.com/orgs/coreui/people)",
   "type": "module",
@@ -15,6 +15,7 @@
     "docs:build": "npm run docs-build --workspaces --if-present",
     "docs:dev": "npm run dev --workspace @coreui/input-mask-docs",
     "lint": "eslint .",
+    "release:publish": "npm run build && npm publish --workspace @coreui/input-mask && npm publish --workspace @coreui/react-input-mask && npm publish --workspace @coreui/vue-input-mask && npm publish ./packages/angular-input-mask/dist",
     "size": "npm run size --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "test-docs-api": "node --test scripts/docs-api.test.mjs"

@@ -1,7 +1,7 @@
 {
   "name": "@coreui/angular-input-mask",
   "description": "Angular directive for CoreUI Input Mask: headless input masking for any text input, with Reactive, template-driven and Signal Forms",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "keywords": [
     "angular",
     "coreui",
@@ -42,7 +42,7 @@
     "typecheck": "ngc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@coreui/input-mask": "0.0.0",
+    "@coreui/input-mask": "0.1.0",
     "tslib": "^2.8.1"
   },
   "peerDependencies": {

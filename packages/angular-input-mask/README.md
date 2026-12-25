@@ -1,10 +1,12 @@
 # @coreui/angular-input-mask
 
-Angular directive for [CoreUI Input Mask](../../README.md). It adds a mask to
+Angular directive for [CoreUI Input Mask](https://github.com/coreui/coreui-input-mask#readme). It adds a mask to
 an `<input>` you already render, with or without a forms directive on it:
 Reactive Forms, `ngModel` and Signal Forms.
 
-> Work in progress: not published to npm yet.
+```sh
+npm install @coreui/angular-input-mask
+```
 
 ```ts
 import { Component } from '@angular/core'
