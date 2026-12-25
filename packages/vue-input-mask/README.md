@@ -1,10 +1,12 @@
 # @coreui/vue-input-mask
 
-Vue 3 composable and directive for [CoreUI Input Mask](../../README.md). They
+Vue 3 composable and directive for [CoreUI Input Mask](https://github.com/coreui/coreui-input-mask#readme). They
 add a mask to an input you already render: a native `<input>`, CoreUI's
 `CFormInput` or another component that renders one.
 
-> Work in progress: not published to npm yet.
+```sh
+npm install @coreui/vue-input-mask
+```
 
 ## Composable
 

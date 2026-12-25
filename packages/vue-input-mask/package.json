@@ -1,7 +1,7 @@
 {
   "name": "@coreui/vue-input-mask",
   "description": "Vue composable and directive for CoreUI Input Mask: headless input masking for any input component",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "keywords": [
     "coreui",
     "vue",
@@ -34,6 +34,9 @@
       "default": "./dist/index.js"
     }
   },
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "rimraf dist && tsc --project tsconfig.build.json",
     "test": "npm-run-all typecheck test-unit test-browser",
@@ -42,7 +45,7 @@
     "typecheck": "tsc --project tsconfig.json"
   },
   "dependencies": {
-    "@coreui/input-mask": "0.0.0"
+    "@coreui/input-mask": "0.1.0"
   },
   "peerDependencies": {
     "vue": ">=3.4"

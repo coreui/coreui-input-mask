@@ -1,7 +1,7 @@
 {
   "name": "@coreui/input-mask",
   "description": "Headless input masking for native inputs and any component library",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "keywords": [
     "coreui",
     "input-mask",
@@ -34,6 +34,9 @@
     "dist"
   ],
   "types": "./dist/index.d.ts",
+  "publishConfig": {
+    "access": "public"
+  },
   "unpkg": "./dist/coreui-input-mask.min.js",
   "jsdelivr": "./dist/coreui-input-mask.min.js",
   "exports": {

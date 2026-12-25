@@ -684,7 +684,7 @@ Forms talk to the mask and not to the field.
   module. `numberMask` comes in its own pair, `dist/coreui-input-mask-number.min.js`
   with the global `CoreUIInputMaskNumber` and
   `dist/coreui-input-mask-number.esm.min.js`, so a page without numbers does not
-  load them (mrholek, 2026-12-20). A number kind from that file works in the
+  load them. A number kind from that file works in the
   main file's functions whichever loads first (K1, I8); both files have to be of
   the same version. `unpkg` and `jsdelivr` in `package.json` name the main
   classic file.
