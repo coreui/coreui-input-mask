@@ -23,12 +23,11 @@ One file masks every input with a `data-coreui-input-mask` attribute once the
 document is parsed, and adds the global `CoreUIInputMask`:
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/@coreui/input-mask@VERSION/dist/coreui-input-mask.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@coreui/input-mask@[[config:version]]/dist/coreui-input-mask.min.js"></script>
 ```
 
-Replace `VERSION` with the release you use. `dist/coreui-input-mask.esm.min.js`
-is the same file as one ES module for `<script type="module">`. See
-[Data attributes](/guides/data-attributes/).
+`dist/coreui-input-mask.esm.min.js` is the same file as one ES module for
+`<script type="module">`. See [Data attributes](/guides/data-attributes/).
 
 `numberMask` is not in that file. Load `dist/coreui-input-mask-number.min.js`
 next to it, before or after, for the global `CoreUIInputMaskNumber`, or
