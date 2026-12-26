@@ -1,0 +1,29 @@
+{
+  "name": "DateMaskOptions",
+  "props": [
+    {
+      "name": "format",
+      "type": "string",
+      "default": null,
+      "description": "The order and the separators of the field: `yyyy`, `MM`, `dd`, `HH`, `mm` and `ss`, each at most once, with a separator between any two. `\\` makes the next letter a part of the separator.",
+      "since": null,
+      "deprecated": null
+    },
+    {
+      "name": "max",
+      "type": "string",
+      "default": null,
+      "description": "The latest complete value, written like a complete raw value of the format: `'2026-12-31'`, `'18:00'`.",
+      "since": null,
+      "deprecated": null
+    },
+    {
+      "name": "min",
+      "type": "string",
+      "default": null,
+      "description": "The earliest complete value, written like `max`.",
+      "since": null,
+      "deprecated": null
+    }
+  ]
+}

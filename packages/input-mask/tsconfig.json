@@ -27,6 +27,7 @@
   ],
   "exclude": [
     "src/global.ts",
+    "src/global-date.ts",
     "src/global-number.ts",
     "tests/types"
   ]

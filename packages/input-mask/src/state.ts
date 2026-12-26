@@ -381,7 +381,7 @@ const kindOf = (mask: Mask | MaskKind): MaskKind | undefined =>
 
 /**
  * Reads text into a mask the way the field reads pasted text.
- * @param mask A compiled mask, or a kind made by `listMask`, `numberMask` or `regexpMask`.
+ * @param mask A compiled mask, or a kind made by `dateMask`, `listMask`, `numberMask` or `regexpMask`.
  * @param text Formatted or unformatted text, read as pasted text is; give a raw number to `createStateFromRaw`.
  * @param caret The caret offset in `text`; the end when omitted.
  * @returns The state of the text.
@@ -411,7 +411,7 @@ export function createStateFromFormatted(
 
 /**
  * Reads a raw value into a mask.
- * @param mask A compiled mask, or a kind made by `listMask`, `numberMask` or `regexpMask`.
+ * @param mask A compiled mask, or a kind made by `dateMask`, `listMask`, `numberMask` or `regexpMask`.
  * @param raw The raw value: the characters of the slots, or the decimal string of a number.
  * @param selection The selection to keep; the end of the value when omitted.
  * @returns The state of the raw value.
@@ -432,7 +432,7 @@ export function createStateFromRaw(
 
 /**
  * Applies one edit to a state, as the field does: `insert` and `paste` with `text`, `deleteBackward`, `deleteForward`, or `select` with `start` and `end`.
- * @param mask A compiled mask, or a kind made by `listMask`, `numberMask` or `regexpMask`.
+ * @param mask A compiled mask, or a kind made by `dateMask`, `listMask`, `numberMask` or `regexpMask`.
  * @param state The state before the edit.
  * @param edit `insert`, `paste`, `deleteBackward`, `deleteForward` or `select`.
  * @returns The state after the edit; the same state when the mask refuses it.

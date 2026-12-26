@@ -20,6 +20,8 @@
       to: /guides/lists/
     - title: Numbers & currency
       to: /guides/numbers/
+    - title: Dates & times
+      to: /guides/dates/
     - title: Placeholder
       to: /guides/placeholder/
     - title: Editing

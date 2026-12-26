@@ -32,6 +32,10 @@ label it as any other field.
   `345` for `12 345`). Backspace over a separator reads the same way. A minus
   typed after the digits puts the sign in front of them, silently in
   Chromium; Safari reads the new value. See [Numbers & currency](/guides/numbers/).
+- **Dates.** The field does not say that a date does not exist or is out of
+  range. Write it next to the field in a live region, such as an `<output>`, and
+  link it with `aria-describedby`; see [Dates & times](/guides/dates/#the-raw-value). Dates were not measured
+  with a screen reader.
 - **Rejected characters.** A rejected character is silent for VoiceOver in
   Chromium. Use `onReject` to say so in a live region; see
   [Editing](/guides/editing/#rejected-input).

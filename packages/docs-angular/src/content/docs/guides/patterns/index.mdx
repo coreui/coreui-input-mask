@@ -40,6 +40,10 @@ A refused pattern on a field that has no mask yet leaves the field unmasked.
 When the pattern of a working mask changes to a refused one, the old mask stays
 until a valid pattern comes.
 
+A pattern counts characters and does not know what they mean: `00/00/0000` takes
+`99/99/9999`. For a date that has to exist, use
+[`dateMask`](/guides/dates/).
+
 ## Custom tokens
 
 `tokens` adds or replaces token characters. Pass the pattern and its tokens as

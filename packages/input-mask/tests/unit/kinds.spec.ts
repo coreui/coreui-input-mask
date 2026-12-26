@@ -52,7 +52,7 @@ describe('kinds', () => {
   })
 
   it('K1 refuses a kind of an unknown type or version where a mask is taken', () => {
-    for (const kind of [{ ...TAX, version: 2 }, { ...TAX, type: 'date' }, { type: 'list', version: 1 }]) {
+    for (const kind of [{ ...TAX, version: 2 }, { ...TAX, type: 'color' }, { type: 'list', version: 1 }]) {
       expect(() => createState(kind as unknown as MaskKind)).toThrow(TypeError)
       expect(() => compileMask(kind as unknown as MaskKind)).toThrow(TypeError)
       expect(() => format('1', kind as unknown as MaskKind)).toThrow(TypeError)

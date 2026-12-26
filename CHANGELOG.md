@@ -12,8 +12,9 @@ First release.
 - `createMask()` masks an `<input>` you already have with a fixed pattern,
   custom `tokens` and an optional `maskPlaceholder`, and reports `formatted`,
   `raw` and `complete`. `format()` and `unformat()` work without a DOM.
-- `listMask()` for a list of patterns, `regexpMask()` for a regular expression
-  and `numberMask()` for numbers and currency amounts.
+- `listMask()` for a list of patterns, `regexpMask()` for a regular expression,
+  `numberMask()` for numbers and currency amounts and `dateMask()` for dates and
+  times, with an ISO raw value.
 - Masks from `data-coreui-input-mask` attributes with `initInputMasks()`,
   `@coreui/input-mask/auto` or one script tag, with types for the globals.
 - React hook `useInputMask`, Vue composable `useInputMask` and directive

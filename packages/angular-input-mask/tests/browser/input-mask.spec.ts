@@ -23,7 +23,7 @@ import {
 import { FormField, form, maxLength } from '@angular/forms/signals'
 import { FormControlDirective } from '@coreui/angular'
 import {
- type MaskKind, type MaskState, listMask, numberMask
+ type MaskKind, type MaskState, dateMask, listMask, numberMask
 } from '@coreui/input-mask'
 import {
  afterEach, describe, expect, it
@@ -171,6 +171,24 @@ describe.each([
     await type(field, '12345,6')
 
     expect([field.value, component.control.value]).toEqual(['12,345.6', '12,345.6'])
+  })
+
+  it('K7 T5 T8 takes a date kind in cInputMask, reads an ISO control value and gives one back', async () => {
+    const { component, field, fixture: created } = await mount(Reactive, [detection])
+
+    component.model.set('raw')
+    component.control.setValue('')
+    component.mask.set(dateMask({ format: 'dd/MM/yyyy' }))
+    created.detectChanges()
+    await tick()
+    component.control.setValue('2026-12-31')
+
+    expect(field.value).toBe('31/12/2026')
+
+    component.control.setValue('')
+    await type(field, '1/2/2026')
+
+    expect([field.value, component.control.value]).toEqual(['01/02/2026', '2026-02-01'])
   })
 
   it('N4 gives the control the formatted text on each edit and nothing for a rejected one', async () => {

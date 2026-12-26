@@ -11,10 +11,13 @@ const REACT = 'packages/react-input-mask/src/index.ts'
 const VUE = 'packages/vue-input-mask/src/index.ts'
 const ANGULAR = 'packages/angular-input-mask/src/index.ts'
 
-const FUNCTIONS = ['format', 'unformat', 'compileMask', 'listMask', 'numberMask', 'regexpMask', 'createState', 'createStateFromRaw', 'applyEdit']
+const FUNCTIONS = ['format', 'unformat', 'compileMask', 'dateMask', 'listMask', 'numberMask', 'regexpMask', 'createState', 'createStateFromRaw', 'applyEdit']
 const DECLARATIVE = ['initInputMasks', 'getInputMask']
 const SITES = ['docs', 'docs-react', 'docs-vue', 'docs-angular']
-const NUMBERS = SITES.flatMap(site => [
+const KINDS = SITES.flatMap(site => [
+  {
+    site, name: 'DateMaskOptions', file: CORE, type: 'DateMaskOptions'
+  },
   {
     site, name: 'NumberMaskOptions', file: CORE, type: 'NumberMaskOptions'
   },
@@ -57,7 +60,7 @@ export const TARGETS = [
   {
     site: 'docs-angular', name: 'Functions', file: CORE, functions: FUNCTIONS
   },
-  ...NUMBERS
+  ...KINDS
 ]
 
 const COMPILER = {

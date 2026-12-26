@@ -35,11 +35,11 @@ When the element unmounts, the mask is removed and the field keeps its value.
 
 ## Value
 
-A pattern string, a mask made by `listMask`, `numberMask` or `regexpMask`, or
+A pattern string, a mask made by `dateMask`, `listMask`, `numberMask` or `regexpMask`, or
 the options of `useInputMask`. A new value, or options changed in place, update
 the mask. A pattern and `maskPlaceholder` are compared by value, so an equal
 string written inline in the template changes nothing when the component renders
-again. `tokens` and a mask from `listMask`, `numberMask` or `regexpMask` are
+again. `tokens` and a mask from `dateMask`, `listMask`, `numberMask` or `regexpMask` are
 compared by identity: written inline, they update the mask on every render, and
 a changed mask clears the undo history, so keep them outside the template.
 
