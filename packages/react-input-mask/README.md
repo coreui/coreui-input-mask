@@ -82,3 +82,18 @@ import { format } from '@coreui/input-mask'
 ```
 
 React 18 and 19.
+
+## Documentation
+
+<https://coreui.io/input-mask/react/docs/getting-started/introduction/>
+
+## More from CoreUI
+
+- [React Data Grid](https://coreui.io/data-grid/react/?src=readme-react-input-mask-npm): 100,000+ rows with sorting, filtering, virtualization, column pinning, inline editing and CSV export. Commercial license.
+- [React Scheduler](https://coreui.io/scheduler/react/?src=readme-react-input-mask-npm): six views (day, week, month, agenda, resources and timeline) with drag & drop, RFC 5545 recurrence and DST-safe time handling. Commercial license.
+- [CoreUI for React](https://coreui.io/react/docs/getting-started/introduction/): the component library. MIT, with a commercial PRO edition.
+- [Scroll Area](https://github.com/coreui/coreui-scroll-area#readme): native scrolling with overlay scrollbars you can style. MIT.
+
+## License
+
+[MIT](LICENSE)

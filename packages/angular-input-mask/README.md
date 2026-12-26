@@ -133,3 +133,18 @@ formatted.
 
 Angular 22. `@angular/forms` is a peer dependency also when the input has no
 forms directive.
+
+## Documentation
+
+<https://coreui.io/input-mask/angular/docs/getting-started/introduction/>
+
+## More from CoreUI
+
+- [Angular Data Grid](https://coreui.io/data-grid/angular/?src=readme-angular-input-mask-npm): 100,000+ rows with sorting, filtering, virtualization, column pinning, inline editing and CSV export. Commercial license.
+- [Angular Scheduler](https://coreui.io/scheduler/angular/?src=readme-angular-input-mask-npm): six views (day, week, month, agenda, resources and timeline) with drag & drop, RFC 5545 recurrence and DST-safe time handling. Commercial license.
+- [CoreUI for Angular](https://coreui.io/angular/docs/getting-started/introduction/): the component library. MIT, with a commercial PRO edition.
+- [Scroll Area](https://github.com/coreui/coreui-scroll-area#readme): native scrolling with overlay scrollbars you can style. MIT.
+
+## License
+
+[MIT](LICENSE)
