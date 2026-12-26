@@ -308,6 +308,84 @@ const typing = (list: MaskKind, text: string, from = createState(list)) => {
   return { ...state, refused }
 }
 
+describe('optional parts and country codes as lists', () => {
+  const zip = listMask(['00000', '00000-0000'])
+  const iban = listMask(
+    Array.from({ length: 20 }, (_, index) => '*'.repeat(index + 15).match(/.{1,4}/g)!.join(' ')),
+    { tokens: { '*': { test: /[A-Z\d]/, transform: character => character.toUpperCase() } } }
+  )
+  const countries = ['+PL 000 000 000', '+FF 0 00 00 00 00', '+U (000) 000-0000']
+  const tokens = {
+    P: /4/,
+    L: /8/,
+    F: /3/,
+    U: /1/
+  }
+  const phones = listMask([...countries, `+${'0'.repeat(30)}`], { tokens })
+  const listed = listMask(countries, { tokens })
+
+  it.each([
+    ['ZIP code', zip, '12345', '12345', true],
+    ['ZIP code', zip, '123456', '12345-6', false],
+    ['ZIP code', zip, '12345-', '12345-', false],
+    ['ZIP code', zip, '12345-6789', '12345-6789', true],
+    ['IBAN', iban, 'no938601111794', 'NO93 8601 1117 94', false],
+    ['IBAN', iban, 'no9386011117947', 'NO93 8601 1117 947', true],
+    ['IBAN', iban, 'PL61 1090 1014 0000 0712 1981 2874 ', 'PL61 1090 1014 0000 0712 1981 2874 ', false],
+    ['IBAN', iban, 'pl61109010140000071219812874', 'PL61 1090 1014 0000 0712 1981 2874', true],
+    ['section before others', listMask(['00/00', '00-00/00']), '12345', '12-34/5', false],
+    ['phone', phones, '48123456789', '+48 123 456 789', true],
+    ['phone', phones, '+48 123 456 789', '+48 123 456 789', true],
+    ['phone', phones, '33123456789', '+33 1 23 45 67 89', true],
+    ['phone', phones, '+1 (555) 123-4567', '+1 (555) 123-4567', true],
+    ['phone', phones, '+49 151 23456789', '+4915123456789', false],
+    ['phone', phones, '512345678', '+512345678', false],
+    ['phone', phones, '481234567890', '+481234567890', false],
+    ['phone', phones, '0048123456789', '+0048123456789', false],
+    ['phone', phones, '491512345678912', '+491512345678912', false],
+    ['phone', phones, '131 2555 0123', '+1 (312) 555-0123', true],
+    ['phone of one country', compileMask('+48 000 000 000'), '48512345678', '+48 485 123 456', true],
+    ['phone, listed countries only', listed, '4915123456789', '+48 9', false]
+  ])('L2 L9 %s, %#: a typed value picks its pattern', (_name, mask, text, formatted, complete) => {
+    const state = run(mask, [text])
+
+    expect([state.formatted, state.complete]).toEqual([formatted, complete])
+  })
+
+  it.each([
+    [phones, '+48 123 456 789', '+48 123 456 789', true],
+    [phones, '+49 151 23456789', '+4915123456789', false],
+    [phones, '512 345 678', '+512345678', false],
+    [phones, '+33 (0)1 23 45 67 89', '+330123456789', false],
+    [listed, '4915123456789', '+1 (512) 345-6789', true],
+    [phones, '+49 1512 3456789 ext. 123', '+4915123456789123', false],
+    [phones, '+48 123 456 789 ext. 12', '+4812345678912', false],
+    [phones, '+1 555 123 4567', '+1 (555) 123-4567', true],
+    [phones, '+49 1512 3456789 ext. 12345678', '+491512345678912345678', false],
+    [iban, 'PL61-1090-1014-0000-0712-1981-2874', 'PL61 1090 1014 0000 0712 1981 2874', true]
+  ])('L7 a pasted value picks its pattern, %#', (mask, text, formatted, complete) => {
+    const state = run(mask, [{ type: 'paste', text }])
+
+    expect([state.formatted, state.complete]).toEqual([formatted, complete])
+  })
+
+  it('L4 the check digits of an IBAN with letters after them can be typed over', () => {
+    const state = run(iban, [{ type: 'paste', text: 'GB81 WEST 1234 5698 7654 32' }, {
+      type: 'select',
+      start: 2,
+      end: 4
+    }, '82'])
+
+    expect([state.formatted, state.complete]).toEqual(['GB82 WEST 1234 5698 7654 32', true])
+  })
+
+  it('L5 Backspace over the only digit of an optional part brings the shorter pattern back', () => {
+    const state = run(zip, ['123456', { type: 'deleteBackward' }])
+
+    expect([state.formatted, state.complete]).toEqual(['12345', true])
+  })
+})
+
 describe('typed literals in a list', () => {
   it.each([
     [COUNTRIES, '+48 123 456 789'],
