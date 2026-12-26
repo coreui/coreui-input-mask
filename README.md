@@ -19,13 +19,27 @@ composable and directive and an Angular directive.
 npm install @coreui/input-mask
 ```
 
+## Documentation
+
+| Edition | Documentation |
+| --- | --- |
+| JavaScript | <https://coreui.io/input-mask/docs/getting-started/introduction/> |
+| React | <https://coreui.io/input-mask/react/docs/getting-started/introduction/> |
+| Vue | <https://coreui.io/input-mask/vue/docs/getting-started/introduction/> |
+| Angular | <https://coreui.io/input-mask/angular/docs/getting-started/introduction/> |
+
 ## Usage
+
+```html
+<input id="phone" type="tel">
+```
 
 ```js
 import { createMask } from '@coreui/input-mask'
 
 const mask = createMask(document.querySelector('#phone'), '+48 000 000 000')
 
+// once the user has typed 123456789
 mask.formatted // '+48 123 456 789'
 mask.raw       // '123456789'
 mask.complete  // true
@@ -41,10 +55,10 @@ const mask = createMask(input, {
   onReject: () => announce('That character is not allowed here')
 })
 
-mask.setValue('+48 123 456 789') // formatted or unformatted text
-mask.setRaw('123456789')         // data only
-mask.update('000-000-000')       // new pattern, same characters, same options
-mask.destroy()
+mask.setValue('AB 1234') // formatted or unformatted text
+mask.setRaw('AB1234')    // data only
+mask.update('AA-0000')   // new pattern, same characters, same options
+mask.destroy()           // when you remove the field
 ```
 
 Without a DOM (Node, workers, server rendering):
@@ -158,43 +172,66 @@ resolve through the package's `exports`, which `moduleResolution` `node16`,
 
 ## React
 
+```sh
+npm install @coreui/react-input-mask
+```
+
 ```tsx
 import { useInputMask } from '@coreui/react-input-mask'
 
-const { ref } = useInputMask({ mask: '+48 000 000 000' })
+function Phone() {
+  const { ref } = useInputMask({ mask: '+48 000 000 000' })
 
-<input ref={ref} />
-<CFormInput ref={ref} />
+  return <input ref={ref} type="tel" />
+}
 ```
 
-See [packages/react-input-mask](packages/react-input-mask/README.md).
+`ref` works on CoreUI's `CFormInput` and other components that expose their
+input as well. See [packages/react-input-mask](packages/react-input-mask/README.md).
 
 ## Vue
 
-```js
+```sh
+npm install @coreui/vue-input-mask
+```
+
+```vue
+<script setup>
+import { ref } from 'vue'
 import { useInputMask, vInputMask } from '@coreui/vue-input-mask'
 
 const field = ref(null)
 
 useInputMask(field, { mask: '+48 000 000 000' })
-```
+</script>
 
-```html
-<input ref="field" />
-<input v-input-mask="'00/00/0000'" />
+<template>
+  <input ref="field" type="tel" />
+  <input v-input-mask="'00/00/0000'" />
+</template>
 ```
 
 See [packages/vue-input-mask](packages/vue-input-mask/README.md).
 
 ## Angular
 
-```ts
-import { InputMaskDirective } from '@coreui/angular-input-mask'
+```sh
+npm install @coreui/angular-input-mask
 ```
 
-```html
-<input cInputMask="+48 000 000 000" formControlName="phone" />
-<input [cInputMask]="{ mask: '00/00/0000', maskPlaceholder: '_' }" [(ngModel)]="date" />
+```ts
+import { Component } from '@angular/core'
+import { FormControl, ReactiveFormsModule } from '@angular/forms'
+import { InputMaskDirective } from '@coreui/angular-input-mask'
+
+@Component({
+  selector: 'app-phone-field',
+  imports: [InputMaskDirective, ReactiveFormsModule],
+  template: `<input type="tel" cInputMask="+48 000 000 000" [formControl]="phone" />`
+})
+export class PhoneField {
+  readonly phone = new FormControl('')
+}
 ```
 
 See [packages/angular-input-mask](packages/angular-input-mask/README.md).
@@ -287,6 +324,38 @@ npm run size      # bundle sizes against the budgets
 
 `INPUT_MASK_BROWSERS=chromium,firefox npm test` limits the browser run.
 
+## Data Grid
+
+CoreUI Data Grid handles 100,000+ rows with sorting, filtering, virtualization, column pinning, inline editing and CSV export. It works with CoreUI or on its own: the package has a standalone stylesheet.
+
+```sh
+npm install @coreui/data-grid
+```
+
+One commercial license covers JavaScript, React, Vue and Angular.
+
+- [Data Grid](https://coreui.io/data-grid/?src=readme-input-mask-github)
+- [Documentation](https://coreui.io/data-grid/docs/getting-started/introduction/?src=readme-input-mask-github)
+
+## Scheduler
+
+CoreUI Scheduler has six views (day, week, month, agenda, resources and timeline) with drag & drop, RFC 5545 recurrence and DST-safe time handling. It works with CoreUI or on its own as well.
+
+```sh
+npm install @coreui/scheduler
+```
+
+One commercial license covers JavaScript, React, Vue and Angular.
+
+- [Scheduler](https://coreui.io/scheduler/?src=readme-input-mask-github)
+- [Documentation](https://coreui.io/scheduler/docs/getting-started/introduction/?src=readme-input-mask-github)
+
+## Other CoreUI libraries
+
+- [Scroll Area](https://github.com/coreui/coreui-scroll-area#readme): native scrolling with overlay scrollbars you can style. MIT.
+- CoreUI components for [Bootstrap](https://coreui.io/bootstrap/docs/), [React](https://coreui.io/react/docs/getting-started/introduction/), [Vue](https://coreui.io/vue/docs/getting-started/introduction/) and [Angular](https://coreui.io/angular/docs/getting-started/introduction/). MIT, with a commercial PRO edition.
+- [CoreUI Icons](https://coreui.io/icons/): more than 1,500 free icons.
+
 ## License
 
-MIT
+[MIT](LICENSE)

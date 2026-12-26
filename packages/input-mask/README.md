@@ -8,6 +8,10 @@ no CSS, no dependencies.
 npm install @coreui/input-mask
 ```
 
+```html
+<input id="phone" type="tel">
+```
+
 ```js
 import { createMask } from '@coreui/input-mask'
 
@@ -18,7 +22,7 @@ const mask = createMask(document.querySelector('#phone'), {
 
 mask.setValue('+48 123 456 789') // formatted or unformatted text
 mask.setRaw('123456789')         // data only
-mask.destroy()
+mask.destroy()                   // when you remove the field
 ```
 
 Without a DOM (Node, workers, server rendering):
@@ -66,6 +70,17 @@ Replace `VERSION` with the release you use. With a bundler,
 Data attributes, numbers, placeholders, editing behavior and limits are described in the
 [repository README](https://github.com/coreui/coreui-input-mask#readme).
 
+## Documentation
+
+<https://coreui.io/input-mask/docs/getting-started/introduction/>
+
+## More from CoreUI
+
+- [JavaScript Data Grid](https://coreui.io/data-grid/javascript/?src=readme-input-mask-npm): 100,000+ rows with sorting, filtering, virtualization, column pinning, inline editing and CSV export. Commercial license.
+- [JavaScript Scheduler](https://coreui.io/scheduler/javascript/?src=readme-input-mask-npm): six views (day, week, month, agenda, resources and timeline) with drag & drop, RFC 5545 recurrence and DST-safe time handling. Commercial license.
+- [CoreUI for Bootstrap](https://coreui.io/bootstrap/docs/): the component library. MIT, with a commercial PRO edition.
+- [Scroll Area](https://github.com/coreui/coreui-scroll-area#readme): native scrolling with overlay scrollbars you can style. MIT.
+
 ## License
 
-MIT
+[MIT](LICENSE)

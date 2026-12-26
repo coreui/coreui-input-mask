@@ -75,10 +75,17 @@ value from `onValueChange`:
 
 ```vue
 <script setup>
+import { ref } from 'vue'
+import { useInputMask } from '@coreui/vue-input-mask'
+
+const field = ref(null)
 const text = ref('')
 const raw = ref('')
 
-useInputMask(field, { mask, onValueChange: state => (raw.value = state.raw) })
+useInputMask(field, {
+  mask: '+48 000 000 000',
+  onValueChange: state => (raw.value = state.raw)
+})
 </script>
 
 <template>
@@ -103,3 +110,18 @@ format('123456789', '+48 000 000 000') // '+48 123 456 789'
 ```
 
 Vue 3.4 and later.
+
+## Documentation
+
+<https://coreui.io/input-mask/vue/docs/getting-started/introduction/>
+
+## More from CoreUI
+
+- [Vue Data Grid](https://coreui.io/data-grid/vue/?src=readme-vue-input-mask-npm): 100,000+ rows with sorting, filtering, virtualization, column pinning, inline editing and CSV export. Commercial license.
+- [Vue Scheduler](https://coreui.io/scheduler/vue/?src=readme-vue-input-mask-npm): six views (day, week, month, agenda, resources and timeline) with drag & drop, RFC 5545 recurrence and DST-safe time handling. Commercial license.
+- [CoreUI for Vue](https://coreui.io/vue/docs/getting-started/introduction/): the component library. MIT, with a commercial PRO edition.
+- [Scroll Area](https://github.com/coreui/coreui-scroll-area#readme): native scrolling with overlay scrollbars you can style. MIT.
+
+## License
+
+[MIT](LICENSE)
