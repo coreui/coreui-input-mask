@@ -265,8 +265,8 @@ pressing either key removes nothing (E5).
   an edit the browser did not carry out.
 - D4. Resolving an insertion: when the element's value equals the previous
   `formatted` with the recorded selection replaced by some text, that text is
-  applied as `insert` (`paste` for `insertFromPaste`, `insertFromDrop`,
-  `insertFromYank`). Otherwise, and for `insertReplacementText`, for an `input`
+  applied as `insert` (`paste` for `insertFromPaste`,
+  `insertFromPasteAsQuotation`, `insertFromDrop`, `insertFromYank`). Otherwise, and for `insertReplacementText`, for an `input`
   with no `beforeinput` (autofill) and for an input type that does not start
   with `insert` or `delete`, the whole value is read and the caret is put after
   as many token characters as stand left of the element's caret. An `input`
@@ -362,9 +362,12 @@ pressing either key removes nothing (E5).
   order (T11), a range of the written text can come out backwards or take in
   characters that were not in it. A range that ends before it starts, or that
   would hold more raw characters than were selected and one more (the zero of
-  T4), is only its end: Backspace after the `T` of a written
+  T11), is only its end: Backspace after the `T` of a written
   `2026-12-10T09:30` in `dd/MM/yyyy HH:mm` removes one digit
-  (`10/12/202 09:30`), and on `10T09:30` it removes nothing.
+  (`10/12/202 09:30`), and on `10T09:30` it removes nothing. This limits the
+  damage and does not make such a range exact: after the `T` of a written
+  `12-10T09:30` in `dd/MM HH:mm` Backspace still removes both digits of the
+  month. Only `sync()` before the edit does.
   Backspace or Delete with a collapsed selection whose range is empty after that
   removes the raw character E6 or E7 removes, also next to
   a written character the mask does not show: Backspace after the `x` of a

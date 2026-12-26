@@ -61,6 +61,9 @@ listMask(['+4E 000 000 000', '+4N 000 000 0000'], { tokens: { E: /8/, N: /9/ } }
 The user types the country digit, `8` or `9`, or the whole prefix: `+4` stays in
 the field and waits for the digit that decides.
 
+For a part that may be missing, an IBAN or the phone numbers of several countries,
+see [Optional parts & phones](/guides/optional-parts/).
+
 A first token gives a pattern priority, not exclusivity: a sixteenth digit
 after `37` goes to the general card pattern above.
 
