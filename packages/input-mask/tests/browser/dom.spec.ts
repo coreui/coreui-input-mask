@@ -60,6 +60,11 @@ const fill = async (input: HTMLInputElement, text: string, start?: number, end =
   }
 }
 
+const autofill = (input: HTMLInputElement, value: string) => {
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value)
+  input.dispatchEvent(new InputEvent('input', { bubbles: true }))
+}
+
 afterEach(() => {
   document.body.replaceChildren()
 })
@@ -193,6 +198,188 @@ describe('typing', () => {
   })
 })
 
+describe('typed literals', () => {
+  const refusing = (mask: string, options: Partial<InputMaskOptions> = {}) => {
+    const rejected: string[] = []
+
+    return { ...setup({ mask, onReject: text => rejected.push(text), ...options }), rejected }
+  }
+
+  it('E1a S6 shows a number typed with its prefix as typed and refuses nothing', async () => {
+    const { input, events, changes, rejected } = refusing(PHONE)
+
+    input.focus()
+
+    const shown: string[] = []
+
+    for (const key of '+48 1') {
+      await userEvent.keyboard(key)
+      shown.push(input.value)
+      expect(caret(input)).toEqual([input.value.length, input.value.length])
+    }
+
+    await userEvent.keyboard('23 456 789')
+
+    expect(shown).toEqual(['+', '+4', '+48', '+48 ', '+48 1'])
+    expect(input.value).toBe('+48 123 456 789')
+    expect(rejected).toEqual([])
+    expect(changes.slice(0, 5).map(state => [state.formatted, state.raw])).toEqual([
+      ['+', ''],
+      ['+4', ''],
+      ['+48', ''],
+      ['+48 ', ''],
+      ['+48 1', '1']
+    ])
+    expect(events.filter(type => type !== 'input:insertText')).toEqual([])
+  })
+
+  it('D9a reports a separator only when the mask does not show it there', async () => {
+    const { input, changes, rejected } = refusing('00/00/0000')
+
+    await fill(input, '12/')
+
+    expect([input.value, rejected]).toEqual(['12/', []])
+
+    await userEvent.keyboard('/')
+
+    expect([input.value, rejected]).toEqual(['12/', ['/']])
+
+    await userEvent.keyboard('34')
+    input.setSelectionRange(2, 2)
+    changes.length = 0
+    await userEvent.keyboard('/')
+
+    expect([input.value, caret(input), rejected]).toEqual(['12/34', [3, 3], ['/']])
+    expect(changes).toEqual([])
+  })
+
+  it('G3 D9a accepts a separator the guide shows', async () => {
+    const { input, rejected } = refusing('00/00', { maskPlaceholder: '_' })
+
+    await fill(input, '12/34')
+
+    expect([input.value, rejected]).toEqual(['12/34', []])
+  })
+
+  it('E11 D5 cuts the typed prefix where the removal starts', async () => {
+    const { input, mask, rejected } = refusing(PHONE)
+
+    await fill(input, '+48 {Backspace}{Backspace}')
+
+    expect([input.value, caret(input)]).toEqual(['+4', [2, 2]])
+
+    await userEvent.keyboard('8 ')
+    input.setSelectionRange(0, 4)
+    await userEvent.keyboard('{Delete}')
+
+    expect([input.value, mask.raw, rejected]).toEqual(['', '', []])
+
+    await fill(input, '+48', 1)
+    await userEvent.keyboard('{Delete}')
+
+    expect([input.value, caret(input)]).toEqual(['+', [1, 1]])
+  })
+
+  it('E10 replaces the whole value with a prefix typed over it', async () => {
+    const { input, mask } = setup()
+
+    await fill(input, '123456789', 0, 15)
+    await userEvent.keyboard('+48 987')
+
+    expect([input.value, mask.raw]).toEqual(['+48 987', '987'])
+  })
+
+  it('H2 undoes and redoes the typed prefix step by step', async () => {
+    const { input, changes } = setup()
+
+    await fill(input, '+48 1')
+    changes.length = 0
+
+    const shown: string[] = []
+
+    for (let step = 0; step < 5; step++) {
+      await userEvent.keyboard('{ControlOrMeta>}z{/ControlOrMeta}')
+      shown.push(input.value)
+    }
+
+    expect(shown).toEqual(['+48 ', '+48', '+4', '+', ''])
+
+    await userEvent.keyboard('{ControlOrMeta>}{Shift>}z{/Shift}{/ControlOrMeta}')
+
+    expect(input.value).toBe('+')
+    expect(changes).toHaveLength(6)
+  })
+
+  it('D14a keeps the typed prefix after blur and sends one change event', async () => {
+    const { input, other, events, mask } = setup()
+
+    await fill(input, '+48')
+    other.focus()
+
+    expect([input.value, mask.raw, mask.complete]).toEqual(['+48', '', false])
+    expect(events.filter(type => type === 'change')).toEqual(['change'])
+  })
+
+  it('D4 R4 builds the prefix from input events with no beforeinput', () => {
+    const { input, mask } = setup()
+    const shown: string[] = []
+
+    for (const value of ['+', '+4', '+48', '+481', '+48 12']) {
+      autofill(input, value)
+      shown.push(input.value)
+    }
+
+    expect(shown).toEqual(['+', '+4', '+48', '+48 1', '+48 12'])
+    expect(mask.raw).toBe('12')
+  })
+
+  it('D4 reads a number that replaces a typed prefix with no beforeinput as text', async () => {
+    const { input, mask } = setup()
+
+    await fill(input, '+48 ')
+    autofill(input, '481234567')
+
+    expect([input.value, mask.raw]).toEqual(['+48 481 234 567', '481234567'])
+  })
+
+  it('D12 H3 a reset over a typed prefix clears it and the undo history', async () => {
+    const { input, form, mask } = setup()
+
+    await fill(input, '+4')
+    form.reset()
+    await new Promise(resolve => {
+      setTimeout(resolve, 10)
+    })
+    autofill(input, '123456789')
+    await userEvent.keyboard('{ControlOrMeta>}z{/ControlOrMeta}')
+
+    expect([input.value, mask.formatted]).toEqual(['', ''])
+  })
+
+  it('D9 D2 a write clears the typed prefix, an update that changes no mask keeps it', async () => {
+    const { input, form, mask } = setup()
+
+    await fill(input, '+48')
+    mask.update({ mask: PHONE, onValueChange() {} })
+    mask.sync()
+
+    expect(input.value).toBe('+48')
+
+    mask.setRaw('')
+
+    expect(input.value).toBe('')
+
+    await userEvent.keyboard('+4')
+    mask.update('+49 000 0000')
+
+    expect(input.value).toBe('')
+
+    await userEvent.keyboard('+4')
+    form.reset()
+    await expect.poll(() => input.value).toBe('')
+  })
+})
+
 describe('deleting', () => {
   it('E6 Backspace right after a fixed character removes the character before it', async () => {
     const { input } = setup()
@@ -254,6 +441,17 @@ describe('deleting', () => {
 
     expect(input.value).toBe('+48 123 456')
     expect(caret(input)).toEqual([11, 11])
+  })
+
+  it('D5 E8 a word deletion the mask refuses changes nothing', async () => {
+    const { input, mask, changes } = setup('*-0**', { value: 'a-1bc' })
+
+    await fill(input, '', 4)
+    await userEvent.keyboard(isMac ? '{Alt>}{Backspace}{/Alt}' : '{Control>}{Backspace}{/Control}')
+
+    expect(input.value).toBe('a-1bc')
+    expect(mask.raw).toBe('a1bc')
+    expect(changes).toEqual([])
   })
 
   it('D5 deleting a word in the middle removes its characters and leaves the caret where the word began', async () => {
@@ -591,13 +789,11 @@ describe('writes from outside', () => {
     input.setSelectionRange(3, 3)
     input.dispatchEvent(new InputEvent('input', { bubbles: true }))
 
-    expect(input.value).toBe('12-93')
-    expect(caret(input)).toEqual([4, 4])
+    expect([input.value, caret(input)]).toEqual(['12-93', [4, 4]])
   })
 
   it('D3 does not use a cancelled beforeinput for the next input event', async () => {
     const { input, form, mask } = setup('0400')
-    const write = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
 
     mask.setRaw('1')
     form.addEventListener('beforeinput', event => event.preventDefault(), { once: true })
@@ -606,8 +802,7 @@ describe('writes from outside', () => {
 
     expect(input.value).toBe('1')
 
-    write.call(input, '14')
-    input.dispatchEvent(new InputEvent('input', { bubbles: true }))
+    autofill(input, '14')
 
     expect(input.value).toBe('1')
   })
@@ -637,14 +832,9 @@ describe('writes from outside', () => {
   it('D4 reads a value that fills an empty field with no beforeinput as text, not as its own formatted value', () => {
     const { input, mask } = setup()
 
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
-      input,
-      '481234567'
-    )
-    input.dispatchEvent(new InputEvent('input', { bubbles: true }))
+    autofill(input, '481234567')
 
-    expect(mask.raw).toBe('481234567')
-    expect(input.value).toBe('+48 481 234 567')
+    expect([input.value, mask.raw]).toEqual(['+48 481 234 567', '481234567'])
   })
 
   it('D11 keeps the characters of a value written from outside when the next edit follows', async () => {
@@ -1006,7 +1196,7 @@ describe('writes from outside', () => {
     expect([input.value, mask.raw]).toEqual(['', ''])
   })
 
-  it('D11 attributes a digit typed after written literals that read as empty', async () => {
+  it('D11 reads a digit typed after written literals together with them', async () => {
     const { input, mask } = setup()
 
     input.focus()
@@ -1014,17 +1204,18 @@ describe('writes from outside', () => {
     input.setSelectionRange(1, 1)
     await userEvent.keyboard('4')
 
-    expect([input.value, mask.raw]).toEqual(['+48 4', '4'])
+    expect([input.value, mask.raw]).toEqual(['+4', ''])
+
+    input.value = '+48 '
+    await userEvent.keyboard('5')
+
+    expect([input.value, mask.raw]).toEqual(['+48 5', '5'])
   })
 
   it('D4 formats a value that arrives with an input event and no beforeinput', () => {
     const { input, changes } = setup()
 
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
-      input,
-      '123456789'
-    )
-    input.dispatchEvent(new InputEvent('input', { bubbles: true }))
+    autofill(input, '123456789')
 
     expect(input.value).toBe('+48 123 456 789')
     expect(changes.map(state => state.raw)).toEqual(['123456789'])
@@ -1055,9 +1246,11 @@ describe('writes from outside', () => {
     expect(events).toEqual([])
   })
 
-  it('D12 formats the default value after a form reset', async () => {
+  it('D12 formats the default value after a form reset, also when nothing was typed', async () => {
     const { input, form } = setup(PHONE, { value: '123456789' })
 
+    form.reset()
+    await vi.waitFor(() => expect(input.value).toBe('+48 123 456 789'))
     await fill(input, '')
     await userEvent.keyboard('{Backspace}')
     form.reset()

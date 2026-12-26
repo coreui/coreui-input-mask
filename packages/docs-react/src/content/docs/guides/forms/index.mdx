@@ -53,4 +53,6 @@ text and `onValueChange` the raw value.
 
 `complete` in the state passed to `onValueChange` is `true` when every slot is
 filled. The mask sets no validity of its own: check `complete` before you use
-the value, as the example does on submit.
+the value, as the example does on submit. A prefix typed by hand and nothing
+after it, `+48 `, is a value for `required` and for the submitted form, while
+`raw` is empty.

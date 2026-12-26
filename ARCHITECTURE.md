@@ -47,9 +47,9 @@ A pattern is a string. Each code point is one **slot**:
 ```ts
 type MaskState = {
   raw: string        // accepted token characters, in order, no literals
-  formatted: string  // what the field shows; derived from raw, never stored apart
+  formatted: string  // what the field shows: raw with its literals, then typed literals (S6)
   selection: { start: number, end: number, direction: 'forward' | 'backward' | 'none' }
-  complete: boolean  // every token slot is filled
+  complete: boolean  // every token slot is filled and no typed literal follows
 }
 ```
 
@@ -67,6 +67,17 @@ type MaskState = {
   edit and for the caret that results from it.
 - S5. There is no `valid` flag and no typed value in this release: for a pattern
   the semantic value is `raw`.
+- S6. **Typed literals.** The one exception to S2: literals of the next slot that
+  the user typed after the last filled one stay in `formatted` exactly as typed,
+  until a character is stored or removed. `+`, `+4` and `+48 ` are such texts in
+  `+48 000 000 000`, with `raw` `''`; `12/` in `00/00/0000` is one with `raw`
+  `'12'`; `(` typed into an empty `+1 (000) 000-0000` shows `(`, and `+1 (5` once
+  the `5` is stored. Where the literals already stand (a guide, the literals
+  after the last slot) nothing is added. They are not a part of `raw` while the
+  text goes on with the literals; characters that turn out to be something else
+  are read as data (`+41` gives `raw` `41`, E1a). A `formatted` that holds them
+  reads back to the same `raw`, and `complete` is `false` while they stand: in a
+  list they can follow a full pattern (`12345-` in `['00000', '00000-0000']`).
 
 ## 3. Reading text
 
@@ -78,13 +89,23 @@ All stop when the mask is full.
   Literals are never matched, so typing `4` into an empty `+48 000 000 000`
   gives `+48 4`.
 - R2. **Formatted reader** (the field's own value after an edit the adapter
-  could not attribute, `unformat`): walks the mask. A code point equal to a
-  literal that still stands between the current position and the next token
-  slot consumes the literals up to and including it. Otherwise a code point the
-  slot accepts is stored (the remaining literals of the run are skipped) and
-  any other code point is dropped as noise, without skipping a literal.
-  The literals that already stand left of the selection start are not matched
-  again (`0400`, `1423` with `23` selected, paste `4-5` → `1445`).
+  could not attribute, `unformat`): walks the mask. A code point the slot does
+  not accept that equals a literal still standing between the current position
+  and the next token slot consumes the literals up to and including it. A code
+  point the slot accepts is stored (the remaining literals of the run are
+  skipped), unless R2a reads it as a literal. Any other code point is dropped as
+  noise, without skipping a literal. The literals that already stand left of the
+  selection start are not matched again (`0400`, `1423` with `23` selected, paste
+  `4-5` → `1445`).
+- R2a. **Literals the slot itself accepts** (`48` in `+48 000 000 000`, `7` in
+  `00-7-00`) are matched as a group: the text has to go on with the whole
+  group, or end inside it. Otherwise its characters are data: `812 345 678` and
+  `412 345 678` keep all nine digits, `+41 123 456 789` keeps its `41`. A text
+  with separators that begins with the whole group is read as having the prefix
+  (`48 123 45 67` → `1234567`): nothing in it tells the two apart.
+- R2b. A whitespace character does not skip literals the slot accepts: in
+  ` +48 123 456 789` and ` 48 123 456 789` the leading space is noise and not the
+  space after `48`.
 - R3. **Text reader** (paste, drop, `setValue`, initial value, form reset, a
   value written from outside, `format`, a typed insertion longer than one code
   point): when every code point of the text is accepted as data and the text is
@@ -92,6 +113,10 @@ All stop when the mask is full.
   `+48 123 456 789`, `+48123456789`, `48123456789`, `123456789` and
   `tel:+48 123 456 789` all read as `123456789`; `812345678` and `481234567`
   are nine digits for nine slots and stay as they are.
+- R4. A text of which every code point matched a literal before the first slot
+  reads as typed literals (S6) and stays as it is: `+48` → `formatted` `+48`,
+  `raw` `''`. A text that also holds data, or a character that is neither
+  (`(___) ___`), keeps none.
 
 ## 4. Edits
 
@@ -100,7 +125,7 @@ nothing changes.
 
 ```ts
 type Edit =
-  | { type: 'insert', text: string }           // one code point: R1, longer: R3
+  | { type: 'insert', text: string }           // R3; for one code point that is R1, then a literal
   | { type: 'paste', text: string }            // R3
   | { type: 'deleteBackward' }
   | { type: 'deleteForward' }
@@ -113,9 +138,33 @@ Let `i = rawIndex(start)`, `j = rawIndex(end)`, `head = raw[0, i)`, `tail = raw[
   The edit keeps the longest prefix `read[0, k)` such that `head + read[0, k) +
   tail` fits the mask with every tail character in a slot that accepts it. The
   tail is never dropped or truncated by an insertion.
-- E2. No such prefix with `k ≥ 1` → **rejected**: the state is returned
+- E1a. **Typing gives what pasting gives.** After typed literals (S6) that stand
+  left of the caret the inserted text is read with R3 together with them: `+`,
+  `4`, `8`, ` `, `1` shows `+48 1`; `+`, `4`, `1` shows `+48 41`; `12-7-34` typed
+  into `00-7-00` is `1234`. Where nobody typed a literal, a character the slot
+  accepts is data (R1): `4` shows `+48 4` and `481234567` stays nine digits.
+  Literals the guide shows were not typed, so they are never read as data: a
+  character at the next empty slot is data for that slot, and a longer text is
+  read as one inserted right after the last filled slot (`2026` pasted anywhere
+  in the guide of `12/31/20__`, mask `00/00/2\000`, gives `12/31/2026`). Only a single character with
+  the caret inside the run is read together with the part of the run left of it,
+  because typing got the caret there (E10): `12/26` typed into `00/2\000` gives
+  `12/2026`, as `12/2026` does.
+  A text longer than one character that begins with the first literal of the run
+  starts it over and is read alone, when the slot does not accept that literal:
+  `+48 ` typed, then `+48 123` pasted, is `123`. A single character never does:
+  `+` typed after `+48 ` is rejected.
+- E1b. **Limits of E1a.** A mask cannot tell a literal the slot accepts from data.
+  `ID-XY` typed into `ID-aa` gives `ID-ID` (pasted: `ID-XY`), because nothing
+  comes before the `I`. After a typed or pasted `+` a number that itself begins
+  with the prefix loses those digits (`+481 234 567` → `1234567`). In `00-7-00`
+  the text `12-73` reads the `7` as the literal, `1273` reads it as data. With a
+  guide, a character typed where the user clicked inside a run of such literals
+  is read with the ones left of it (`PL56 12|34`, `9` → `129`).
+- E2. No such prefix with `k ≥ 1`, and not E10 → **rejected**: the state is returned
   unchanged, selection included (a selected range is not deleted by a rejected
-  character). Every `k` is tried from the longest down: `0a0` with `1`, paste
+  character). So is an empty text, and one that only makes data of the literals
+  typed before it (`+4`, then `x`). Every `k` is tried from the longest down: `0a0` with `1`, paste
   `2B` at 0 gives `2B1` although `21` does not fit.
 - E3. After an accepted insertion the caret is collapsed right after the last
   inserted character in the new `formatted` (before any literal that follows).
@@ -134,6 +183,20 @@ Let `i = rawIndex(start)`, `j = rawIndex(end)`, `head = raw[0, i)`, `tail = raw[
   not accept it, the removal is rejected like E2 (`00aa`, `12AB`, Backspace at 2
   → unchanged; selecting `2AB` and deleting works). Matters only for masks
   that mix token kinds.
+- E10. **Insertion of literals.** An insertion that holds no data and whose every
+  code point matches a literal between the caret and the next slot is accepted.
+  At the end of the value it stays as typed literals (S6) with the caret after
+  them. Where the literals already stand, only the caret moves past them: before
+  other characters, in a guide (`/` typed at `12|/__/____` gives
+  `12/|__/____`), before the literals that end the mask, and among typed ones
+  (`4` typed at `+|48` keeps `+48`). A selected range is removed when nothing
+  follows it (`+` typed over the whole value, `4` over the `48` of `+48`); with
+  characters after it the insertion is rejected. So is a literal that already
+  stands left of the caret, unless a longer text starts the run over (E1a).
+- E11. **Removal of typed literals.** A removal that starts after the last filled
+  slot cuts them there, with those after it: Backspace after `+48` gives `+4`,
+  Backspace at `+4|8 ` gives `+`, and with `raw` `''` the whole text can be
+  removed. A removal of a character drops them.
 - E9. `select` clamps to `[0, formatted.length]` and orders `start ≤ end`; an
   offset that is not a number counts as 0.
 
@@ -163,12 +226,13 @@ pressing either key removes nothing (E5).
 
 ## 5. History
 
-- H1. The library keeps its own undo stack: at most 100 entries of `{ raw,
-  selection }`. A write to `value` from script breaks the browser's own stack,
-  so native undo is not relied on.
-- H2. Every user edit that changes `raw` pushes the state before it, with the
-  selection the field had when the edit began. Undo and redo restore `raw` and
-  that selection. A new edit clears redo.
+- H1. The library keeps its own undo stack: at most 100 states. A write to
+  `value` from script breaks the browser's own stack, so native undo is not
+  relied on.
+- H2. Every user edit that changes `raw` or the typed literals pushes the state
+  before it, with the selection the field had when the edit began, and clears
+  redo. Undo and redo restore that state. An insertion that only moves the caret
+  (E10) is no such edit.
 - H3. `setValue`, `setRaw`, `update`, a form reset and an external write clear
   the history.
 
@@ -208,14 +272,15 @@ pressing either key removes nothing (E5).
   as many token characters as stand left of the element's caret. An `input`
   event with no open transaction and the value the state already holds is
   ignored, selection included. The formatted
-  reader (R2) is used when the field held characters before, because the value
-  is then the field's own text with an edit in it; the text reader (R3) is used
-  when the field was empty, because the whole value came from outside (an
-  autofilled `481234567` stays nine digits).
-- D5. Resolving a deletion: a selected range is deleted (E4, E5). With a
+  reader (R2) is used when `raw` was not empty, because the value is then the
+  field's own text with an edit in it; the text reader (R3) is used when `raw`
+  was empty, also with typed literals in the field, because the whole value came
+  from outside (an autofilled `481234567` stays nine digits).
+- D5. Resolving a deletion: a selected range is deleted (E4, E5, E11). With a
   collapsed selection the range the browser removed is the one that starts at
-  the element's caret; when it holds a token character it is deleted, when it
-  holds only literals the edit is E6 or E7 at the recorded caret. This covers
+  the element's caret; when it holds a token character or typed literals it is
+  deleted, when it holds only other literals the edit is E6 or E7 at the recorded
+  caret. This covers
   character, word and line deletion. A value that is not the previous value
   minus that range falls back to the whole-value read of D4.
 - D6. Composition: nothing is reconciled between `compositionstart` and
@@ -256,14 +321,16 @@ pressing either key removes nothing (E5).
 - D3a. The selection is written only while the field has focus (Safari moves
   focus on `setSelectionRange`).
 - D9. `onValueChange(state)` is called once per user edit, undo or redo that
-  changes `raw`, after the element holds the new value. It is not called for
+  changes `raw` or the typed literals, after the element holds the new value.
+  It is not called for
   `setValue`, `setRaw`, `update`, initialization or a form reset. A silent
   write that changes neither `raw` nor the element's value keeps the caret and
   the history, unless `update()` changed the mask (K3). `setValue` and `setRaw` read `null` and `undefined` as `''` and
   anything else through `String()`.
 - D9a. `onReject(text, state)` is called once when an insertion the adapter
   could attribute (D4) is rejected as a whole (E2), with the text the browser
-  inserted, after the previous value is restored. It is not called for a paste
+  inserted, after the previous value is restored. It is not called for a literal
+  typed where the mask shows it (E10), for a paste
   of which a part was accepted, for a replacement that leaves `raw` as it was,
   for a rejected removal (E8), for a whole-value read, or while a composition
   is open. The library announces nothing itself: a rejected character is silent
@@ -298,7 +365,7 @@ pressing either key removes nothing (E5).
   reads before the user edits it. When
   the text reader reads such a value as empty although it holds characters (a
   number the mask cannot read, `12.3456` in a field with two fraction digits;
-  a pattern's placeholder guide or literals alone), the edit is attributed
+  a pattern's placeholder guide), the edit is attributed
   against that empty value like any other: a digit typed after `12.3456`
   starts a new value, `7`, Backspace empties the field, and `1` typed after a
   written `dd/mm/yyyy` gives `1d/mm/yyyy`. The adapter cannot tell a text the
@@ -318,10 +385,13 @@ pressing either key removes nothing (E5).
   the browser still fires `change` on blur after the mask rewrote the value in
   `input`, but not when the only change since focus was an undo or redo, which
   the adapter writes itself. So on blur the adapter dispatches `change` when a
-  user edit changed `raw` since the last trusted `change` or focus and the value
+  user edit changed the text since the last trusted `change` or focus and the value
   differs from the value then. WebKit runs in CI only.
 - D14. Initial value: a non-empty element value is read with the text reader and
-  written back formatted, with no event.
+  written back formatted, with no event. A prefix alone (`+48 `) stays (R4): the
+  field is then not empty for `required`, while `raw` is `''`.
+- D14a. Typed literals stay in the field after blur, as in a plain input, and a
+  form sends them. `complete` tells whether the value is finished.
 - D15. Importing the package touches neither `window` nor `document`.
 
 Instance:
@@ -371,20 +441,26 @@ default.
   filled part (S2) followed by the rest of the mask, with the placeholder
   character in every empty token slot and every remaining fixed character.
   Empty `raw` still gives `''`, so an untouched field stays empty for
-  `required`; the native `placeholder` attribute covers the empty field.
-- G4. The selection of the state never reaches into the guide: it is clamped to
-  the end of the filled part (the offset right after the last token character;
-  the whole text when the mask is complete). The library still does not move a
-  caret the user put into the guide. An edit with the caret inside the guide is
-  applied at the end of the filled part: a character is appended, Backspace and
-  a word or line deletion that took only guide characters remove the last
-  character, Delete removes nothing. Undo restores the clamped selection.
+  `required`; the native `placeholder` attribute covers the empty field. A
+  prefix typed by hand (S6) shows without the guide until the first character
+  is stored.
+- G4. The selection of the state reaches no further into the guide than the next
+  empty slot: it is clamped to the offset of that slot (`12/|__/____`; the whole
+  text when the mask is complete). Backspace there removes the last character
+  and leaves the caret where that character stood (E6). The library still does
+  not move a caret the user put into the guide. An edit with the caret inside
+  the guide is applied at the end of the filled part: a character is appended,
+  Backspace and a word or line deletion that took only guide characters remove
+  the last character, Delete removes nothing. Undo restores the clamped
+  selection.
 - G5. `raw`, `complete` and every edit rule are unchanged. The formatted reader
-  (R2) walks the guide by position: the placeholder character of the slot it
-  stands at counts as that slot being empty, so fixed characters further on are
-  matched as fixed characters and never stored (`aa 00 kg` with `b` shows
-  `b_ __ kg` and reads back as `b`). A character typed into the guide is stored
-  in the next free slot when that slot accepts it.
+  (R2) walks the guide by position: past the first slot of the mask the
+  placeholder character of the slot it stands at counts as that slot being
+  empty, so fixed characters further on are matched as fixed characters and
+  never stored (`aa 00 kg` with `b` shows `b_ __ kg` and reads back as `b`;
+  `/__/20__` pasted after the `12` of `12/__/20__` changes nothing). What
+  stands past the last slot is dropped. A character typed into the guide is
+  stored in the next free slot when that slot accepts it.
 - G6. In the DOM adapter an edit is attributed against the selection the
   element really had, which may reach into the guide, and then applied to the
   clamped selection of the state: a rejected character over such a selection
@@ -603,9 +679,10 @@ Forms talk to the mask and not to the field.
   pristine; it can hold a value the field does not show (too long, holding
   characters the mask rejects) until the first edit. A value equal to what the
   control already holds for the field is not written again: the caret and the
-  undo history stay.
+  undo history stay. An empty value is always written, because in `raw` mode it
+  is also the value of a field that shows a prefix typed by hand (S6).
 - N4. **View to model.** Every edit the core reports (D9: one that changed the
-  raw value, undo and redo included) calls the control once, inside the Angular
+  raw value or the typed literals, undo and redo included) calls the control once, inside the Angular
   zone, before the `input` event reaches the page's listeners, with the raw
   value or the formatted text by `cInputMaskModel`, then fires
   `cInputMaskValueChange`. A rejected edit calls nothing and fires
@@ -736,9 +813,8 @@ compiled pattern, as before. Attributes take a pattern only (I1): a kind is set 
   taken. Writing a kind by hand is not supported in this release.
 - K2. **Same state, same rules around it.** A kind produces `MaskState` (S3,
   S4, E9 and the adapter rules apply unchanged). `applyEdit` returns the same
-  object when nothing changes. The undo history stores `{ raw, selection }`;
-  undo and redo restore that `raw` exactly, without reading it again, and
-  derive the rest from it.
+  object when nothing changes. Undo and redo restore the states the history
+  holds (H1), without reading them again.
 - K3. **A changed mask clears the history.** `update()` that changes the mask
   (another pattern string, another compiled pattern or kind object, other
   `tokens` or another `maskPlaceholder`) clears the undo and redo history, also
@@ -770,15 +846,13 @@ to every pattern.
   unchanged (a `transform` applies to new input only, P1). The shown pattern is
   the first in list order that holds `raw`; it is derived from `raw` alone,
   never stored. `formatted`, the guide and `complete` are those of the shown
-  pattern (S2, G3); `complete` means the shown pattern is full. Empty `raw`
-  gives `''`.
+  pattern (S2, G3); `complete` means the shown pattern is full and no
+  typed literal stands after it (S6). Empty `raw` gives `''`, or typed literals.
 - L3. **Reading into the list.** `i`, `j`, `head` and `tail` come from the state
   and the shown pattern (S4); for a whole value they are `0`, `0`, `''`, `''`.
   Every pattern that holds `head` reads the text for its slots from `i` with
-  the reader the rule names (R2 or R3; one code point and the data reader have
-  their own rules in L4 and L7). For the shown pattern the literals
-  left of the selection start are not matched again (R2); for another pattern
-  none of its literals before slot `i` count as matched. A pattern gives a
+  the reader the rule names (R2 or R3; the data reader has its own rule in L7).
+  What stands left of the selection start counts as L4 says. A pattern gives a
   candidate with the longest `k ≥ 1` such that `head + read[0, k) + tail` is
   held by some pattern of the list. Candidates rank:
   1. **keeps the data**: every code point the reading pattern's tokens accept
@@ -793,11 +867,26 @@ to every pattern.
      attribute), the pattern shown before the edit;
   5. list order.
 
+  A pattern of which the text matched literals only (E10, R4) gives a candidate
+  too, with `k = 0` and `raw` unchanged; it is ranked like the others, so `+4`
+  typed into `['+4E 000', '+000 000']` with `E = /8/` waits for the next digit.
+  Moving the caret over the literals that end the mask counts no literal, so a
+  longer pattern that stores the character wins.
   With no candidate an insertion is rejected (E2, the same object) and a whole
   value reads as empty `raw`.
-- L4. **Insertion.** One code point (R1): the shown pattern is tried first, then
-  the others in list order, and the first candidate wins. Text (R3: paste,
-  drop, an insertion longer than one code point): the ranking of L3.
+- L4. **Insertion.** The ranking of L3, for one code point and for longer text.
+  Every pattern reads the text as E1a says, with what stands left of the caret.
+  After typed literals (S6) every pattern counts in L3 as the shown one: they
+  may be the prefix of a longer pattern, so `+1 (555) 123-4567` typed into
+  `['000-0000', '+1 (000) 000-0000']` keeps the `1` out of `raw`, although the
+  short pattern shows the first digits. Only the
+  shown pattern moves the caret over literals that already stand (E10). Typed
+  literals may belong to a pattern that is not the shown one (`(` in
+  `['000-0000', '(000) 000-0000']`); they choose no pattern (L9), so they go when
+  the next character is stored and the shown pattern has none there, and where a
+  guide is shown, which leaves no room for them, they are rejected. Typed over a
+  selection, they stand in the pattern that holds what is left (`) 555-0199`
+  selected in `+1 (212) 555-0199`, `)` typed, gives `212)`).
 - L5. **Removal.** E4 to E8 on the shown pattern. A removal E8 rejects there is
   applied to `raw` and accepted when some pattern of the list holds the result;
   otherwise it is rejected.
@@ -808,7 +897,7 @@ to every pattern.
   character for a removal.
 - L7. **Whole values.** The text reader (`createState`, `setValue`, an initial
   value, a form reset, a value written from outside, `format`) reads with R3,
-  the formatted reader (D4 when the field held characters, `unformat`) with R2, both ranked by L3. The data
+  the formatted reader (D4 when `raw` was not empty, `unformat`) with R2, both ranked by L3. The data
   reader (`createStateFromRaw`, `setRaw`, `update`) keeps a `raw` some pattern
   holds as it is; otherwise every pattern reads it with R1 and the one that
   keeps the most wins, then list order.
@@ -1059,8 +1148,8 @@ the value, never to the text.
   shortened amount is a different amount. A form reset reads the default text
   with the mask in force (D12), so a page that changes the locale also writes
   the default text the new locale reads.
-- M11. **Formatted reader** (an edit the adapter could not attribute when the
-  field held characters, D4; the kind's `createStateFromFormatted` of K1;
+- M11. **Formatted reader** (an edit the adapter could not attribute when
+  `raw` was not empty, D4; the kind's `createStateFromFormatted` of K1;
   `unformat`; nothing else). The field's own text: the affix runs of M10 are taken off whole at
   the start and the end, bidi marks and the group separator in force are
   skipped wherever they stand, digits of M10 are digits, the decimal in force

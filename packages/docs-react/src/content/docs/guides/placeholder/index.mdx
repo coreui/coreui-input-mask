@@ -21,6 +21,8 @@ useInputMask({ mask: '00/00/0000', maskPlaceholder: 'dd/mm/yyyy' }) // 12/3m/yyy
 
 - The field stays empty until the first character, so `required` keeps
   working. Use the native `placeholder` attribute for the empty field.
+- A prefix typed by hand, such as `+48 `, stands without the guide until the
+  first character that is not fixed.
 - A placeholder of one character fills every slot; a longer one needs one
   character for every character of the pattern, a `\` escape not counted.
 - A placeholder character must not be one the mask accepts (`0` for digits).

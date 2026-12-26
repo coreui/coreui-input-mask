@@ -7,7 +7,7 @@ import {
 
 export type UseInputMaskOptions = Omit<InputMaskOptions, 'onValueChange'> & {
   /**
-   * Called after a user edit, undo or redo that changes the raw value, and also when a default value, a new mask or a value set from outside changes the formatted text, the raw value or whether it is complete.
+   * Called after a user edit, undo or redo that changes the raw value or the text, and also when a default value, a new mask or a value set from outside changes the formatted text, the raw value or whether it is complete.
    */
   onValueChange?: (state: MaskState) => void
   /**
@@ -110,7 +110,7 @@ export function useInputMask(options: UseInputMaskOptions): UseInputMaskResult {
       onReject: (text, state) => deliver(instance, () => committed.current.onReject?.(text, state))
     })
 
-    if (carried) {
+    if (carried && carried.raw !== instance.raw) {
       instance.setRaw(carried.raw)
     }
 

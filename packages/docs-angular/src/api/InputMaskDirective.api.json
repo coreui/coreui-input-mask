@@ -21,7 +21,7 @@
   "events": [
     {
       "name": "cInputMaskReject",
-      "description": "Fires with `{ text, state }` when the mask refuses a whole insertion: a typed character, or a paste of which nothing fits. Not for a partly accepted paste, a written value or during an IME composition.",
+      "description": "Fires with `{ text, state }` when the mask refuses a whole insertion: a typed character, or a paste of which nothing fits. Not for a fixed character typed where the mask shows it, a partly accepted paste, a written value or during an IME composition.",
       "properties": [
         {
           "name": "$event",

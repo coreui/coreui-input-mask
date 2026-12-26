@@ -30,10 +30,15 @@ literal `0` followed by two digits. In a TypeScript string the backslash is
 escaped: `'\\0 00'`.
 
 Literals appear together with the character that follows them: typing `4` into
-an empty `+48 000 000 000` gives `+48 4`. A pattern with no token, or one that
-ends in a lone `\`, throws a `TypeError`. A refused pattern on a field that has
-no mask yet leaves the field unmasked. When the pattern of a working mask
-changes to a refused one, the old mask stays until a valid pattern comes.
+an empty `+48 000 000 000` gives `+48 4`. The user may type them too: `+48 123`
+gives `+48 123`, and `12/` stays `12/` in `00/00/0000`. A literal typed by hand
+is in `formatted` and not in `raw`. Digits that turn out not to be the prefix
+are data: `+41` gives `+48 41`.
+
+A pattern with no token, or one that ends in a lone `\`, throws a `TypeError`.
+A refused pattern on a field that has no mask yet leaves the field unmasked.
+When the pattern of a working mask changes to a refused one, the old mask stays
+until a valid pattern comes.
 
 ## Custom tokens
 

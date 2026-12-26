@@ -4,7 +4,7 @@ import {
 
 export type VueInputMaskOptions = Omit<InputMaskOptions, 'onValueChange'> & {
   /**
-   * Called after a user edit, undo or redo that changes the raw value, and also when a default value, a new mask or a value the model writes changes the formatted text, the raw value or whether it is complete.
+   * Called after a user edit, undo or redo that changes the raw value or the text, and also when a default value, a new mask or a value the model writes changes the formatted text, the raw value or whether it is complete.
    */
   onValueChange?: (state: MaskState) => void
   /**

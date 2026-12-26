@@ -66,10 +66,10 @@ useInputMask(field, {
 
 `v-model` on the input holds the formatted text. See [Forms](/guides/forms/).
 
-`onValueChange` is called after an edit that changes the raw value, and also
-when a default value, a new mask or a value written from outside, such as by
-`v-model`, changes the formatted text, the raw value or whether it is complete
-(see [Options](/api/use-input-mask/#options)):
+`onValueChange` is called after an edit that changes the raw value or the text,
+and also when a default value, a new mask or a value written from outside, such
+as by `v-model`, changes the formatted text, the raw value or whether it is
+complete (see [Options](/api/use-input-mask/#options)):
 
 <Example code={InputMaskQuickstartExampleRaw} name="InputMaskQuickstartExample" componentName="Vue Input Mask">
   <InputMaskQuickstartExample client:only="vue" />

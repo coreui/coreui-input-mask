@@ -1,7 +1,6 @@
 import { type MaskKind, isKind } from './kind.ts'
 import { type Mask, type MaskOptions, compileMask } from './mask.ts'
 import {
-  type MaskSelection,
   type MaskState,
   applyEdit,
   createState,
@@ -16,11 +15,11 @@ export type InputMaskOptions = MaskOptions & {
    */
   mask: string | MaskKind
   /**
-   * Called once for every user edit, undo or redo that changed the raw value.
+   * Called once for every user edit, undo or redo that changed the raw value or the text.
    */
   onValueChange?: (state: MaskState) => void
   /**
-   * Called when the mask refuses a whole insertion: a typed character, or a paste of which nothing fits. Not called for a partly accepted paste, a whole-value read or during an IME composition.
+   * Called when the mask refuses a whole insertion: a typed character, or a paste of which nothing fits. Not called for a fixed character typed where the mask shows it, a partly accepted paste, a whole-value read or during an IME composition.
    */
   onReject?: (text: string, state: MaskState) => void
 }
@@ -72,7 +71,6 @@ type Transaction = {
   event?: InputEvent
   composing?: boolean
 }
-type Snapshot = { raw: string; selection: MaskSelection }
 
 const TYPES = new Set(['text', 'tel', 'search', 'url', 'password'])
 const PASTE = new Set([
@@ -126,6 +124,9 @@ const spliced = (previous: string, value: string, start: number, end: number) =>
     undefined
 }
 
+const changed = (next: MaskState, before: MaskState) =>
+  next.raw !== before.raw || next.formatted !== before.formatted
+
 const plain = (text: string) => text.replaceAll(SPACES, ' ')
 
 const removedRange = (previous: string, value: string, caret: number) => {
@@ -166,8 +167,8 @@ export function createMask(
   let onReject: InputMaskOptions['onReject']
   let rejected = ''
   let state: MaskState
-  const past: Snapshot[] = []
-  const future: Snapshot[] = []
+  const past: MaskState[] = []
+  const future: MaskState[] = []
   let open: Transaction | undefined
   let dispatching = false
   let dirty = false
@@ -310,7 +311,7 @@ export function createMask(
   const silent = (next: MaskState) => {
     open = undefined
 
-    if (next.raw !== state.raw || next.formatted !== element.value) {
+    if (changed(next, state) || next.formatted !== element.value) {
       clearHistory()
       write(next, false)
     }
@@ -328,17 +329,25 @@ export function createMask(
       const range = start === end ? removedRange(previous, value, caret) : { start, end }
 
       if (range && spliced(previous, value, range.start, range.end) === '') {
-        if (rawIndex(mask, base.raw, at(range.start)) === rawIndex(mask, base.raw, at(range.end))) {
-          return start === end ?
-            applyEdit(mask, base, {
-                type: type.includes('Forward') ? 'deleteForward' : 'deleteBackward'
-              }) :
-            select(start, start)
+        const target = select(range.start, range.end)
+        const next =
+          target.selection.start < target.selection.end ?
+            applyEdit(mask, target, { type: 'deleteBackward' }) :
+            target
+
+        if (changed(next, base)) {
+          return next
         }
 
-        const next = applyEdit(mask, select(range.start, range.end), { type: 'deleteBackward' })
+        if (rawIndex(mask, base.raw, at(range.start)) !== rawIndex(mask, base.raw, at(range.end))) {
+          return base
+        }
 
-        return next.raw === base.raw ? base : next
+        return start === end ?
+          applyEdit(mask, base, {
+              type: type.includes('Forward') ? 'deleteForward' : 'deleteBackward'
+            }) :
+          next
       }
     } else if (type.startsWith('insert') && type !== 'insertReplacementText') {
       const text = spliced(previous, value, start, end)
@@ -385,8 +394,8 @@ export function createMask(
       return
     }
 
-    if (next.raw !== before.raw) {
-      past.push({ raw: before.raw, selection: before.selection })
+    if (changed(next, before)) {
+      past.push(before)
       past.splice(0, past.length - HISTORY_LIMIT)
       future.length = 0
       dirty = true
@@ -398,14 +407,14 @@ export function createMask(
       announce('insertCompositionText')
     }
 
-    if (next.raw !== before.raw) {
+    if (changed(next, before)) {
       onValueChange?.(state)
     } else if (text) {
       onReject?.(text, state)
     }
   }
 
-  const restore = (from: Snapshot[], to: Snapshot[], inputType: string) => {
+  const restore = (from: MaskState[], to: MaskState[], inputType: string) => {
     const before = current()
     const snapshot = from.pop()
 
@@ -413,9 +422,9 @@ export function createMask(
       return
     }
 
-    to.push({ raw: before.raw, selection: before.selection })
+    to.push(before)
     dirty = true
-    write(createStateFromRaw(mask, snapshot.raw, snapshot.selection), true)
+    write(snapshot, true)
     announce(inputType)
     onValueChange?.(state)
   }
@@ -601,17 +610,17 @@ export function createMask(
 
       compileMask(merged.mask, merged)
       settled(false, () => {
-        const { raw } = current()
-        const changed = changes(merge(next))
+        const before = current()
+        const refit = changes(merge(next))
 
         configure(next)
 
-        const fitted = createStateFromRaw(mask, raw)
+        const fitted = refit ? createStateFromRaw(mask, before.raw) : before
 
         silent(fitted)
-        state = { ...state, complete: fitted.complete }
 
-        if (changed) {
+        if (refit) {
+          state = { ...state, complete: fitted.complete }
           clearHistory()
         }
       })

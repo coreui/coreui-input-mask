@@ -63,7 +63,10 @@ its own, so combine it with `setCustomValidity()`:
 useInputMask(field, {
   mask: '+48 000 000 000',
   onValueChange(state) {
-    field.value.setCustomValidity(state.complete || state.raw === '' ? '' : 'Fill in the whole number')
+    field.value.setCustomValidity(state.complete || state.formatted === '' ? '' : 'Fill in the whole number')
   }
 })
 ```
+
+A prefix typed by hand and nothing after it, `+48 `, is a value for `required`
+and for the submitted form, while `raw` is empty. This check catches it.

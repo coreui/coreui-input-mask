@@ -208,10 +208,11 @@ createMask(input, { mask: '00/00/0000', maskPlaceholder: 'dd/mm/yyyy' }) // 12/3
 ```
 
 The field is still empty until the first character, so `required` keeps
-working; use the native `placeholder` attribute for the empty field. A
-placeholder character must not be one the mask accepts (`0` for digits). A
-partly filled field holds the guide in its value: check `complete` before you
-use it.
+working; use the native `placeholder` attribute for the empty field. A prefix
+typed by hand stands without the guide until the first character that is not
+fixed. A placeholder character must not be one the mask accepts (`0` for
+digits). A partly filled field holds the guide in its value: check `complete`
+before you use it.
 
 With VoiceOver the guide makes typing noisier: Safari reads the whole value
 with the guide after every key, Chromium announces each character as a replaced
@@ -221,15 +222,22 @@ selection. Leave it off where that matters.
 
 - The field stays empty until the user types: fixed characters appear together
   with the character that follows them, so `required` works as on a plain input.
-- Fixed characters cannot be deleted on their own. Backspace right after one
-  removes the character before it; Delete right before one removes the character
-  after it.
+- The user may type the fixed characters as well: `12/31/2026` and
+  `+48 123 456 789` typed by hand give what they give pasted. Typed ones stay in
+  the field and do not change `raw`, so a field that holds `+48 ` alone is not
+  empty for `required`: check `complete`. Digits that turn out not to be the
+  prefix are data: `+41` gives `+48 41`.
+- Fixed characters cannot be deleted on their own: Backspace right after one
+  removes the character before it, Delete right before one removes the character
+  after it. Those the user typed at the end of the value can.
 - A character the pattern does not accept changes nothing: not the value, not
   the caret, not a selected range.
 - An edit never changes a character it did not target. Typing into a full field
   or pasting more than fits does not push characters out.
 - Pasted text may be formatted, unformatted or carry noise: `+48 123 456 789`,
-  `48123456789` and `tel: 123-456-789` give the same value.
+  `48123456789` and `tel: 123-456-789` give the same value. The digits of a
+  prefix are left out only when the whole prefix is there: `812 345 678` keeps
+  all nine digits.
 - Undo and redo are the library's own (100 steps), because a script that writes
   to `value` breaks the browser's history.
 - A rejected character is silent for some screen readers; `onReject` tells the
