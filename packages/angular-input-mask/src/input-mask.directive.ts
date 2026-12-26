@@ -79,7 +79,7 @@ export class InputMaskDirective implements ControlValueAccessor, DoCheck, OnDest
   readonly cInputMaskModel = input<InputMaskModel>('raw')
 
   /**
-   * Fires with `{ text, state }` when the mask refuses a whole insertion: a typed character, or a paste of which nothing fits. Not for a partly accepted paste, a written value or during an IME composition.
+   * Fires with `{ text, state }` when the mask refuses a whole insertion: a typed character, or a paste of which nothing fits. Not for a fixed character typed where the mask shows it, a partly accepted paste, a written value or during an IME composition.
    */
   readonly cInputMaskReject = output<InputMaskReject>()
   /**
@@ -163,7 +163,7 @@ export class InputMaskDirective implements ControlValueAccessor, DoCheck, OnDest
 
     this.baseline = undefined
 
-    if (this.ready && (this.held || !this.instance || this.text !== this.model())) {
+    if (this.ready && (this.held || !this.instance || !this.text || this.text !== this.model())) {
       this.held = Boolean(this.instance) && this.composing
       this.render(this.text)
     }

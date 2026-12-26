@@ -253,17 +253,201 @@ describe('list', () => {
     })
   })
 
-  it('L9 tells countries apart by a token: the country digit is typed, the literal 4 is refused', () => {
+  it('L9 tells countries apart by a token: the country digit alone is typed, or the whole prefix', () => {
     const list = listMask(['+4E 000 000 000', '+4N 000 000 0000'], { tokens: { E: /8/, N: /9/ } })
 
-    expect(run(list, ['4']).raw).toBe('')
+    expect(run(list, ['4'])).toMatchObject({ formatted: '4', raw: '' })
+    expect(run(list, ['48123456789'])).toMatchObject({ formatted: '+48 123 456 789', complete: true })
+    expect(run(list, ['+48 123 456 789'])).toMatchObject({ formatted: '+48 123 456 789', complete: true })
+    expect(run(list, ['+49 123 456 7890'])).toMatchObject({ formatted: '+49 123 456 7890', complete: true })
     expect(run(list, ['8123456789'])).toMatchObject({ formatted: '+48 123 456 789', complete: true })
     expect(run(list, ['91234567890'])).toMatchObject({ formatted: '+49 123 456 7890', complete: true })
+  })
+
+  it('L3 does not count a literal that comes again', () => {
+    expect(format('4-', listMask(['0-', '-40']))).toBe('4-')
+  })
+
+  it('L5 E6 Backspace before the first character changes nothing', () => {
+    const start = run(TAX, [paste('1234567'), select(0)])
+
+    expect(applyEdit(TAX, start, back)).toBe(start)
+  })
+
+  it('L7 places the caret after what the list kept of a text a transform changes twice', () => {
+    const list = listMask(['aa'], {
+      tokens: { a: { test: /[a-d]/, transform: char => ({ b: 'c', c: 'd' })[char] ?? char } }
+    })
+
+    expect(createState(list, 'ab', 2)).toMatchObject({ formatted: 'a', selection: { start: 1, end: 1 } })
   })
 
   it('L9 keeps the order of the page', () => {
     expect(run(listMask(['000', '0000']), ['1234']).formatted).toBe('1234')
     expect(run(listMask(['0000', '000']), ['123'])).toMatchObject({ formatted: '123', complete: false })
+  })
+})
+
+const COUNTRIES = listMask(['+4E 000 000 000', '+4N 0000 0000000', '+000 000 000 000 000'], {
+  tokens: { E: /8/, N: /9/ }
+})
+const COUNTRY_LAST = listMask(['000 000 000', '+4E 000 000 000'], { tokens: { E: /8/ } })
+const NATIONAL = listMask(['(000) 000-0000', '0 (000) 000-0000'])
+const LOCAL = listMask(['000-0000', '(000) 000-0000'])
+const typing = (list: MaskKind, text: string, from = createState(list)) => {
+  let state = from
+  let refused = ''
+
+  for (const char of text) {
+    const next = applyEdit(list, state, { type: 'insert', text: char })
+
+    refused += next === state ? char : ''
+    state = next
+  }
+
+  return { ...state, refused }
+}
+
+describe('typed literals in a list', () => {
+  it.each([
+    [COUNTRIES, '+48 123 456 789'],
+    [COUNTRIES, '+49 1511 2345678'],
+    [COUNTRIES, '+414 466 818 00'],
+    [NATIONAL, '(555) 123-4567'],
+    [NATIONAL, '1 (555) 123-4567'],
+    [LOCAL, '555-1234'],
+    [LOCAL, '(555) 123-4567'],
+    [TAX, '123.456.789-09'],
+    [TAX, '12.345.678/0001-95']
+  ])('E1a L4 typing %o the text %s gives what pasting it gives and refuses nothing', (list, text) => {
+    const typed = typing(list, text)
+
+    expect([typed.formatted, typed.refused]).toEqual([text, ''])
+    expect(typed.raw).toBe(run(list, [paste(text)]).raw)
+  })
+
+  it('L3 waits for the next digit while the text is a beginning of one pattern and data of another', () => {
+    expect(typing(COUNTRIES, '+4')).toMatchObject({ formatted: '+4', raw: '' })
+    expect(typing(COUNTRIES, '+48')).toMatchObject({ formatted: '+48', raw: '8' })
+    expect(typing(COUNTRIES, '+41')).toMatchObject({ formatted: '+41', raw: '41' })
+  })
+
+  it('S6 E10 puts the caret after a typed literal the shown pattern does not have', () => {
+    expect(run(NATIONAL, ['(']).selection).toMatchObject({ start: 1, end: 1 })
+    expect(run(LOCAL, ['(']).selection).toMatchObject({ start: 1, end: 1 })
+  })
+
+  it('E1a reads no literal the user did not type as data of another pattern', () => {
+    expect(typing(listMask(['000-0000', '+1 (000) 000-0000']), '(555) 123-4567')).toMatchObject({
+      formatted: '+1 (555) 123-4567',
+      refused: ''
+    })
+
+    const extension = listMask(['000-0000 ext. 1', '(000) 000-0000'])
+
+    expect(run(extension, [paste('5551234'), select(99), '567']).formatted).toBe('(555) 123-4567')
+  })
+
+  it.each([
+    [undefined, '212)', '212-9'],
+    ['_', '+1 (212) 555-0199', '212-9___']
+  ])('L4 S6 types a literal over a selection that changes the pattern, with the guide %j', (maskPlaceholder, literal, digit) => {
+    const list = listMask(['000-0000', '+1 (000) 000-0000'], { maskPlaceholder })
+    const range = run(list, [paste('2125550199'), select(7, 17)])
+
+    expect(run(list, [')'], range).formatted).toBe(literal)
+    expect(shown(run(list, [')9'], range))).toBe(digit.replace('9', '9|'))
+    expect(run(list, [paste(')9')], range)).toMatchObject({ formatted: digit, raw: '2129' })
+  })
+
+  it.each([undefined, '_'])('E2 E10 refuses a separator typed over the digits after it, with the guide %j', maskPlaceholder => {
+    const zip = listMask(['00000', '00000-0000'], { maskPlaceholder })
+    const range = run(zip, [paste('12345-6789'), select(6, 10)])
+
+    expect(applyEdit(zip, range, { type: 'insert', text: '-' })).toBe(range)
+  })
+
+  it('S6 is not complete while a typed literal stands after a full pattern', () => {
+    const zip = listMask(['00000', '00000-0000'])
+
+    expect(typing(zip, '12345')).toMatchObject({ formatted: '12345', complete: true })
+    expect(typing(zip, '12345-')).toMatchObject({ formatted: '12345-', raw: '12345', complete: false })
+    expect(run(zip, ['12345-', back])).toMatchObject({ formatted: '12345', complete: true })
+    expect(typing(zip, '12345-6789')).toMatchObject({ formatted: '12345-6789', complete: true })
+  })
+
+  it('E10 moves the caret only over literals of the shown pattern', () => {
+    expect(run(COUNTRY_LAST, [paste('1234567'), select(0), '48']).formatted).toBe('481 234 567')
+    expect(run(TAX, [paste('123456'), select(2), '.9']).formatted).toBe('129.345.6')
+  })
+
+  it('E10 refuses a literal that only another pattern has where the shown one has its own', () => {
+    const before = run(LOCAL, [paste('1234'), select(3)])
+
+    expect(applyEdit(LOCAL, before, { type: 'insert', text: ')' })).toBe(before)
+  })
+
+  it('L3 takes no pattern that reads nothing of the text', () => {
+    expect(createState(listMask(['00', '(aa)']), '123').formatted).toBe('12')
+    expect(createState(listMask(['(aa)', '00']), '123').formatted).toBe('12')
+  })
+
+  it('L3 asks no pattern that cannot hold the value', () => {
+    expect(typing(listMask(['aa 00', '00-00']), 'ab-')).toMatchObject({ formatted: 'ab', refused: '-' })
+  })
+
+  it('E2 refuses a literal of another pattern typed over the whole value of the shown one', () => {
+    const before = run(listMask(['ID-0000', 'ID-7-000']), [paste('8566'), select(3, 7)])
+
+    expect(applyEdit(listMask(['ID-0000', 'ID-7-000']), before, { type: 'insert', text: 'D' })).toBe(before)
+  })
+
+  it.each([
+    [listMask(['000-0000', '+1 (000) 000-0000']), '+1 (555) 123-4567', '+1 (555) 123-4567', '5551234567'],
+    [listMask(['000 000 000', '+48 000 000 000']), '+48 123 456 789', '123 456 789', '123456789'],
+    [listMask(['000 000 000', '+48 000 000 000']), '+491', '491', '491'],
+    [listMask(['000-0000 ext. 1', '(000) 000-0000']), '5551234123', '(555) 123-4123', '5551234123'],
+    [listMask(['00/2\\000', '00/00/0000'], { maskPlaceholder: '_' }), '12/2026', '12/2026', '1226']
+  ])('L3 L4 typing into %o the text %s takes no typed literal for data and stores every digit', (list, text, formatted, raw) => {
+    expect(typing(list, text)).toMatchObject({ formatted, raw, refused: '' })
+  })
+
+  it('L3 counts the literals of a pattern that would not be shown only after typed ones', () => {
+    const list = listMask(['000 000 000', '+48 000 000 000'])
+
+    expect(typing(list, '+4')).toMatchObject({ formatted: '+4', raw: '' })
+    expect(typing(list, '48').raw).toBe('48')
+    expect(createState(list, '48').raw).toBe('48')
+    expect(createStateFromFormatted(list, '48', 2, createState(list, '9')).raw).toBe('48')
+    expect(createState(list, '48 123 45 67').raw).toBe('481234567')
+  })
+
+  it('E2 refuses an empty text', () => {
+    const typed = run(COUNTRIES, ['+4'])
+
+    expect(applyEdit(COUNTRIES, typed, paste(''))).toBe(typed)
+  })
+
+  it('L4 shows a literal of a pattern that is not shown, until the next character', () => {
+    expect(typing(LOCAL, '(')).toMatchObject({ formatted: '(', raw: '' })
+    expect(typing(LOCAL, '(5')).toMatchObject({ formatted: '5', refused: '' })
+    expect(typing(LOCAL, '555)')).toMatchObject({ formatted: '555)', raw: '555' })
+  })
+
+  it('E10 E11 moves over a literal before other characters, refuses it a second time and removes a typed one', () => {
+    const middle = run(TAX, [paste('123456'), select(3)])
+    const moved = typing(TAX, '.', middle)
+
+    expect([moved.formatted, moved.selection.start, moved.refused]).toEqual(['123.456', 4, ''])
+    expect(typing(TAX, '..', middle).refused).toBe('.')
+    expect(run(TAX, [paste('123'), '.', back]).formatted).toBe('123')
+    expect(run(COUNTRIES, ['+4', back, back]).formatted).toBe('')
+  })
+
+  it('R4 L7 keeps a whole text of literals alone, with the caret where it was', () => {
+    expect(createState(COUNTRIES, '+4')).toMatchObject({ formatted: '+4', raw: '' })
+    expect(createState(COUNTRIES, '+4', 1).selection.start).toBe(1)
+    expect(createState(COUNTRIES, '+4', 2).selection.start).toBe(2)
   })
 })
 

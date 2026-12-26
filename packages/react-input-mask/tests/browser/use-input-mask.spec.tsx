@@ -505,6 +505,74 @@ describe('useInputMask', () => {
     }
   )
 
+  it('A4 A13 keeps a prefix typed by hand in a controlled input, renders included, and reports it', async () => {
+    const texts: string[] = []
+    const states: string[] = []
+
+    const Controlled = () => {
+      const [text, setText] = useState('')
+      const [raw, setRaw] = useState('-')
+      const { ref } = useInputMask({
+        mask: PHONE,
+        onReject: refused => texts.push(`refused ${refused}`),
+        onValueChange(state) {
+          states.push(`${state.formatted}|${state.raw}`)
+          setRaw(state.raw)
+        }
+      })
+
+      return (
+        <>
+          <input
+            ref={ref}
+            value={text}
+            onChange={event => {
+              texts.push(event.currentTarget.value)
+              setText(event.currentTarget.value)
+            }}
+          />
+          <output>{raw}</output>
+        </>
+      )
+    }
+
+    const input = render(<Controlled />)
+
+    await type(input, '+48 1')
+    await expect.poll(() => document.querySelector('output')!.textContent).toBe('1')
+
+    expect(input.value).toBe('+48 1')
+    expect(texts).toEqual(['+', '+4', '+48', '+48 ', '+48 1'])
+    expect(states).toEqual(['+|', '+4|', '+48|', '+48 |', '+48 1|1'])
+  })
+
+  it('A1 keeps a prefix typed by hand when a new ref attaches on every render', async () => {
+    const Inline = () => {
+      const [text, setText] = useState('')
+      const { ref } = useInputMask({
+        mask: PHONE,
+        onValueChange: state => setText(state.formatted)
+      })
+
+      return (
+        <>
+          <input ref={node => ref(node)} />
+          <output>{text}</output>
+        </>
+      )
+    }
+
+    const input = render(<Inline />)
+
+    input.focus()
+
+    for (const [key, shown] of [['+', '+'], ['4', '+4'], ['8', '+48'], [' ', '+48 '], ['1', '+48 1']] as const) {
+      await userEvent.keyboard(key)
+      await expect.poll(() => document.querySelector('output')!.textContent).toBe(shown)
+      expect(input.value).toBe(shown)
+    }
+  })
+
   it('A9 finds the input inside another element, in a handle with an input property and through resolveElement', async () => {
     const Wrapped = () => {
       const { ref } = useInputMask({ mask: '0-0' })

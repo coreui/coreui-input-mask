@@ -56,8 +56,8 @@ CoreUIInputMask.listMask(['+4E 000 000 000', '+4N 000 000 0000'], {
 })
 ```
 
-The user types the country digit, `8` or `9`; the `+4` in front is a literal,
-so a typed `4` is refused.
+The user types the country digit, `8` or `9`, or the whole prefix: `+4` stays in
+the field and waits for the digit that decides.
 
 A first token gives a pattern priority, not exclusivity: a sixteenth digit
 after `37` goes to the general card pattern above.

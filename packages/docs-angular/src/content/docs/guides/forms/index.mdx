@@ -103,4 +103,6 @@ as the example does on submit. The control can hold a value your code wrote
 that the field does not show, until the first edit (see
 [Values written by your code](#values-written-by-your-code)), and with
 `updateOn: 'blur'` it follows the field only on blur. `valid` and `errors` in
-the example come from the required rule alone.
+the example come from the required rule alone. A prefix typed by hand and
+nothing after it, `+48 `, leaves a control that holds the raw value empty; with
+`cInputMaskModel="formatted"` it is a value for the required rule.

@@ -50,6 +50,9 @@ export const accept = (token: Token, char: string): string | undefined => {
     undefined
 }
 
+export const tokenAt = (mask: Mask, index: number): Token =>
+  mask.tokens[index] ?? { before: [...mask.suffix], test: /(?!)/ }
+
 const stateless = (test: RegExp) => new RegExp(test.source, test.flags.replace(/[gy]/g, ''))
 
 /**

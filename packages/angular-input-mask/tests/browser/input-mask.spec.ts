@@ -202,6 +202,38 @@ describe.each([
     expect([field.value, component.control.value]).toEqual(['+48 123 4', '1234'])
   })
 
+  it('N3 N4 keeps a prefix typed by hand out of a raw model and clears it with an empty value', async () => {
+    const { component, field } = await mount(Reactive, [detection])
+    const { control } = component
+
+    component.model.set('raw')
+    await tick()
+    await type(field, '+48 ')
+
+    expect([field.value, control.value, control.dirty]).toEqual(['+48 ', '', true])
+
+    control.reset()
+
+    expect([field.value, control.value]).toEqual(['', ''])
+
+    await type(field, '+48 1')
+
+    expect([field.value, control.value]).toEqual(['+48 1', '1'])
+  })
+
+  it('N4 gives a formatted model the prefix typed by hand', async () => {
+    const { component, field } = await mount(Reactive, [detection])
+
+    await type(field, '+48')
+    await tick()
+
+    expect([field.value, component.control.value]).toEqual(['+48', '+48'])
+
+    component.control.setValue('')
+
+    expect(field.value).toBe('')
+  })
+
   it('N4 keeps ngModel and the field in step', async () => {
     const { component, field, fixture } = await mount(TemplateDriven, [detection])
 

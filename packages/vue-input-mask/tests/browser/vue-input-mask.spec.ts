@@ -368,6 +368,58 @@ describe('useInputMask', () => {
     expect([input.value, text.value]).toEqual(['+48 555 6', '+48 555 6'])
   })
 
+  it('V5 V6 keeps a prefix typed by hand in the field and the model, and reports it', async () => {
+    const model = ref('')
+    const raw = ref('-')
+    const refused: string[] = []
+    const states: string[] = []
+    const host = await mount(
+      defineComponent(() => {
+        const field = ref<HTMLInputElement | null>(null)
+
+        useInputMask(field, {
+          mask: PHONE,
+          onReject: text => refused.push(text),
+          onValueChange(state) {
+            states.push(`${state.formatted}|${state.raw}`)
+            raw.value = state.raw
+          }
+        })
+
+        return () => [
+          withDirectives(
+            h('input', {
+              ref: field,
+              'onUpdate:modelValue'(value: string) {
+                model.value = value
+              }
+            }),
+            [[vModelText, model.value]]
+          ),
+          h('output', `${model.value}|${raw.value}`)
+        ]
+      })
+    )
+    const input = host.querySelector('input')!
+
+    await type(input, '+48 1')
+    await tick()
+
+    expect(input.value).toBe('+48 1')
+    expect(host.querySelector('output')!.textContent).toBe('+48 1|1')
+    expect(states).toEqual(['+|', '+4|', '+48|', '+48 |', '+48 1|1'])
+    expect(refused).toEqual([])
+
+    model.value = ''
+    await tick()
+    await type(input, '+4')
+    await tick()
+    model.value = ''
+    await tick()
+
+    expect(input.value).toBe('')
+  })
+
   it('V5 gives the model of a CoreUI CFormInput the formatted text', async () => {
     const text = ref('')
     const host = await mount(

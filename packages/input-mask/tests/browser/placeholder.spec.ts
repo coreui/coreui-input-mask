@@ -96,7 +96,7 @@ describe('placeholder', () => {
     await userEvent.keyboard('{Backspace}')
 
     expect(input.value).toBe('12/__/____')
-    expect(caret(input)).toEqual([2, 2])
+    expect(caret(input)).toEqual([3, 3])
   })
 
   it('G6 a selection that runs into the guide is replaced by the typed character', async () => {
@@ -116,7 +116,7 @@ describe('placeholder', () => {
     await userEvent.keyboard('x')
 
     expect(input.value).toBe('12/34/____')
-    expect(caret(input)).toEqual([1, 5])
+    expect(caret(input)).toEqual([1, 6])
   })
 
   it('G6 cut of a selection that runs into the guide removes only the filled characters', async () => {

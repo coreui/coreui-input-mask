@@ -46,5 +46,8 @@ it, as next to a literal.
 its own, so combine it with `setCustomValidity()`:
 
 ```js
-input.setCustomValidity(mask.complete || mask.raw === '' ? '' : 'Fill in the whole number')
+input.setCustomValidity(mask.complete || mask.formatted === '' ? '' : 'Fill in the whole number')
 ```
+
+A prefix typed by hand and nothing after it, `+48 `, is a value for `required`
+and for the submitted form, while `raw` is empty. This check catches it.

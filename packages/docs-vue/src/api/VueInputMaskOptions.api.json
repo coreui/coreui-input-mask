@@ -21,7 +21,7 @@
       "name": "onReject",
       "type": "(text: string, state: MaskState) => void",
       "default": null,
-      "description": "Called when the mask refuses a whole insertion: a typed character, or a paste of which nothing fits. Not called for a partly accepted paste, a whole-value read or during an IME composition.",
+      "description": "Called when the mask refuses a whole insertion: a typed character, or a paste of which nothing fits. Not called for a fixed character typed where the mask shows it, a partly accepted paste, a whole-value read or during an IME composition.",
       "since": null,
       "deprecated": null
     },
@@ -29,7 +29,7 @@
       "name": "onValueChange",
       "type": "(state: MaskState) => void",
       "default": null,
-      "description": "Called after a user edit, undo or redo that changes the raw value, and also when a default value, a new mask or a value the model writes changes the formatted text, the raw value or whether it is complete.",
+      "description": "Called after a user edit, undo or redo that changes the raw value or the text, and also when a default value, a new mask or a value the model writes changes the formatted text, the raw value or whether it is complete.",
       "since": null,
       "deprecated": null
     },
