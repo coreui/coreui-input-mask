@@ -51,6 +51,9 @@
     "./global": {
       "types": "./dist/global.d.ts"
     },
+    "./global-date": {
+      "types": "./dist/global-date.d.ts"
+    },
     "./global-number": {
       "types": "./dist/global-number.d.ts"
     }

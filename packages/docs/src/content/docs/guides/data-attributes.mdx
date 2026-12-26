@@ -21,8 +21,9 @@ Put the pattern in an attribute and load one file:
 The file masks every `<input>` that carries `data-coreui-input-mask` once the
 document is parsed, wherever the script tag stands and also with `defer` or
 `async`. It adds one global, `CoreUIInputMask`, with the same functions as the
-package except `numberMask`, which comes in a file of its own (see
-[Numbers & currency](/guides/numbers/)).
+package except `numberMask` and `dateMask`, which come in files of their own
+(see [Numbers & currency](/guides/numbers/) and
+[Dates & times](/guides/dates/)).
 
 | Attribute | Option |
 | --- | --- |
@@ -30,9 +31,10 @@ package except `numberMask`, which comes in a file of its own (see
 | `data-coreui-input-mask-placeholder` | `maskPlaceholder` |
 
 Both are read as written, spaces included. Custom tokens, a list of patterns,
-a regular expression and a number are not read from attributes; set them with
-`createMask` (see [Lists & regular expressions](/guides/lists/) and
-[Numbers & currency](/guides/numbers/)). Leave the
+a regular expression, a number and a date are not read from attributes; set them
+with `createMask` (see [Lists & regular expressions](/guides/lists/),
+[Numbers & currency](/guides/numbers/) and [Dates & times](/guides/dates/)).
+Leave the
 attribute off a field you mask that way: when a scan masked the field first, a
 later `createMask` updates that mask and the next scan applies the attribute
 again.

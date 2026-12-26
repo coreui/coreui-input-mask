@@ -255,38 +255,43 @@ describe('automatic start', () => {
     expect(input.value).toBe('12')
   })
 
-  it('I7 loads numberMask from its own file, which works with the main file in either order', async () => {
-    for (const files of [
-      ['coreui-input-mask.min.js', 'coreui-input-mask-number.min.js'],
-      ['coreui-input-mask-number.min.js', 'coreui-input-mask.min.js']
-    ]) {
-      const page = await frame(`<!doctype html>${files.map(file => `<script src="/dist/${file}"></script>`).join('')}
+  it.each([
+    ['number', 'numberMask', { locale: 'pl-PL', currency: 'PLN' }, '12345,5', '12\u{A0}345,5\u{A0}zł'],
+    ['date', 'dateMask', { format: 'dd/MM/yyyy' }, '2026-12-31', '31/12/2026']
+  ])('I7 loads the %s kind from its own file, which works with the main file in either order', async (file, factory, options, text, shown) => {
+    const name = `CoreUIInputMask${file[0]!.toUpperCase()}${file.slice(1)}`
+
+    for (const files of [['', `-${file}`], [`-${file}`, '']]) {
+      const page = await frame(`<!doctype html>${files.map(part => `<script src="/dist/coreui-input-mask${part}.min.js"></script>`).join('')}
         <input>
         <script>
           CoreUIInputMask.createMask(document.querySelector('input'), {
-            mask: CoreUIInputMaskNumber.numberMask({ locale: 'pl-PL', currency: 'PLN' })
-          }).setValue('12345,5')
+            mask: ${name}.${factory}(${JSON.stringify(options)})
+          }).setValue('${text}')
         </script>`)
-      const numbers = (page as unknown as { CoreUIInputMaskNumber: Record<string, unknown> }).CoreUIInputMaskNumber
 
-      expect(page.document.querySelector('input')!.value, files.join(' ')).toBe('12\u{A0}345,5\u{A0}zł')
-      expect(Object.keys(numbers)).toEqual(['numberMask'])
-      expect(Object.keys(page.CoreUIInputMask!)).not.toContain('numberMask')
+      expect(page.document.querySelector('input')!.value, files.join(' ')).toBe(shown)
+      expect(Object.keys((page as unknown as Record<string, Record<string, unknown>>)[name]!)).toEqual([factory])
+      expect(Object.keys(page.CoreUIInputMask!)).not.toContain(factory)
     }
   })
 
-  it('I7 loads numberMask from its own module next to the main module', async () => {
-    const page = await frame(`<!doctype html><input>
+  it('I7 loads numberMask and dateMask from their own modules next to the main module', async () => {
+    const page = await frame(`<!doctype html><input><input>
       <script type="module">
         import { createMask } from '/dist/coreui-input-mask.esm.min.js'
+        import { dateMask } from '/dist/coreui-input-mask-date.esm.min.js'
         import { numberMask } from '/dist/coreui-input-mask-number.esm.min.js'
 
-        createMask(document.querySelector('input'), { mask: numberMask() }).setValue('1234.5')
+        const [amount, start] = document.querySelectorAll('input')
+
+        createMask(amount, { mask: numberMask() }).setValue('1234.5')
+        createMask(start, { mask: dateMask({ format: 'HH:mm' }) }).setValue('9:30')
         window.done = true
       </script>`)
 
     await expect.poll(() => (page as unknown as { done?: boolean }).done).toBe(true)
-    expect(page.document.querySelector('input')!.value).toBe('1,234.5')
+    expect([...page.document.querySelectorAll('input')].map(input => input.value)).toEqual(['1,234.5', '09:30'])
   })
 
   it('I7 starts from a deferred script, an async script and a module script', async () => {

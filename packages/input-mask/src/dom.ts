@@ -11,7 +11,7 @@ import {
 
 export type InputMaskOptions = MaskOptions & {
   /**
-   * The pattern: `0` a digit, `a` a letter, `*` a letter or a digit, `\` makes the next character a literal, anything else is a literal. Or a kind made by `listMask`, `numberMask` or `regexpMask`, which carries its own options.
+   * The pattern: `0` a digit, `a` a letter, `*` a letter or a digit, `\` makes the next character a literal, anything else is a literal. Or a kind made by `dateMask`, `listMask`, `numberMask` or `regexpMask`, which carries its own options.
    */
   mask: string | MaskKind
   /**
@@ -129,19 +129,10 @@ const changed = (next: MaskState, before: MaskState) =>
 
 const plain = (text: string) => text.replaceAll(SPACES, ' ')
 
-const removedRange = (previous: string, value: string, caret: number) => {
-  const removed = previous.length - value.length
-  const start = Math.min(caret, value.length)
-
-  return removed > 0 && spliced(previous, value, start, start + removed) === '' ?
-    { start, end: start + removed } :
-    undefined
-}
-
 /**
  * Adds a mask to an input of type `text`, `tel`, `search`, `url` or `password`. Called again on the same input, it updates that instance.
  * @param element The input.
- * @param options A pattern, a kind made by `listMask`, `numberMask` or `regexpMask`, or either with options.
+ * @param options A pattern, a kind made by `dateMask`, `listMask`, `numberMask` or `regexpMask`, or either with options.
  * @returns The instance of the field.
  * @throws {TypeError} For an input of another type, or an invalid pattern or placeholder.
  */
@@ -268,8 +259,14 @@ export function createMask(
     return state
   }
 
-  const place = (text: string, offset: number, read: MaskState) =>
-    plain(text) === plain(read.formatted) ? offset : createState(mask, text, offset).selection.start
+  const select = (read: MaskState, text: string, from: number, to: number) => {
+    const at = (offset: number) =>
+      (plain(text) === plain(read.formatted) ? offset : createState(mask, text, offset).selection.start)
+    const [start, end] = to - from < text.length ? [at(from), at(to)] : [0, Infinity]
+    const taken = rawIndex(mask, read.raw, end) - rawIndex(mask, read.raw, start)
+
+    return applyEdit(mask, read, { type: 'select', start: start > end || taken > to - from + 1 ? end : start, end })
+  }
 
   const begin = (type: string, event?: InputEvent) => {
     open = undefined
@@ -282,14 +279,8 @@ export function createMask(
     if (foreign === undefined) {
       readSelection()
     } else {
-      const read = createState(mask, value)
-
       clearHistory()
-      state = applyEdit(mask, read, {
-        type: 'select',
-        start: place(value, start, read),
-        end: place(value, end, read)
-      })
+      state = select(createState(mask, value), value, start, end)
     }
 
     const record: Transaction = {
@@ -321,17 +312,16 @@ export function createMask(
     const { value } = element
     const previous = foreign ?? base.formatted
     const caret = element.selectionEnd ?? value.length
-    const at = (offset: number) => (foreign === undefined ? offset : place(foreign, offset, base))
-    const select = (from: number, to: number) =>
-      applyEdit(mask, base, { type: 'select', start: at(from), end: at(to) })
 
     if (type.startsWith('delete')) {
-      const range = start === end ? removedRange(previous, value, caret) : { start, end }
+      const from = start === end ? caret : start
+      const to = start === end ? caret + previous.length - value.length : end
 
-      if (range && spliced(previous, value, range.start, range.end) === '') {
-        const target = select(range.start, range.end)
+      if (from < to && spliced(previous, value, from, to) === '') {
+        const target = select(base, previous, from, to)
+        const { selection } = target
         const next =
-          target.selection.start < target.selection.end ?
+          selection.start < selection.end ?
             applyEdit(mask, target, { type: 'deleteBackward' }) :
             target
 
@@ -339,7 +329,7 @@ export function createMask(
           return next
         }
 
-        if (rawIndex(mask, base.raw, at(range.start)) !== rawIndex(mask, base.raw, at(range.end))) {
+        if (rawIndex(mask, base.raw, selection.start) !== rawIndex(mask, base.raw, selection.end)) {
           return base
         }
 
@@ -575,15 +565,15 @@ export function createMask(
     }
   }
 
-  const listeners: Array<[EventTarget, string, EventListener]> = [
-    [element, 'beforeinput', onBeforeInput as EventListener],
-    [element, 'input', onInput],
-    [element, 'compositionstart', onCompositionStart],
-    [element, 'compositionend', onCompositionEnd],
-    [element, 'keydown', onKeyDown as EventListener],
-    [element, 'focus', onFocus],
-    [element, 'change', onChangeEvent],
-    [element, 'blur', onBlur]
+  const listeners: Array<[string, EventListener]> = [
+    ['beforeinput', onBeforeInput as EventListener],
+    ['input', onInput],
+    ['compositionstart', onCompositionStart],
+    ['compositionend', onCompositionEnd],
+    ['keydown', onKeyDown as EventListener],
+    ['focus', onFocus],
+    ['change', onChangeEvent],
+    ['blur', onBlur]
   ]
 
   const instance: InputMask = {
@@ -644,8 +634,8 @@ export function createMask(
       instances.delete(element)
       form?.removeEventListener('reset', onReset)
 
-      for (const [target, type, listener] of listeners) {
-        target.removeEventListener(type, listener, true)
+      for (const [type, listener] of listeners) {
+        element.removeEventListener(type, listener, true)
       }
     }
   }
@@ -656,8 +646,8 @@ export function createMask(
   committed = element.value
   watchForm()
 
-  for (const [target, type, listener] of listeners) {
-    target.addEventListener(type, listener, { capture: true })
+  for (const [type, listener] of listeners) {
+    element.addEventListener(type, listener, { capture: true })
   }
 
   instances.set(element, instance)

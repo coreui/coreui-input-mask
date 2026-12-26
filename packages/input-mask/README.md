@@ -31,7 +31,8 @@ unformat('+48 123 456 789', '+48 000 000 000') // '123456789'
 ```
 
 `mask` also takes `listMask()` for several patterns, `regexpMask()` for a
-regular expression and `numberMask()` for numbers and currency amounts.
+regular expression, `numberMask()` for numbers and currency amounts and
+`dateMask()` for dates and times.
 
 ## Script tag
 

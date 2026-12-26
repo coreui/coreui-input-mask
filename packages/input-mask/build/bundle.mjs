@@ -12,6 +12,7 @@ const common = {
 
 for (const [entry, globalName, name] of [
   ['src/browser.ts', 'CoreUIInputMask', 'coreui-input-mask'],
+  ['src/browser-date.ts', 'CoreUIInputMaskDate', 'coreui-input-mask-date'],
   ['src/browser-number.ts', 'CoreUIInputMaskNumber', 'coreui-input-mask-number']
 ]) {
   buildSync({

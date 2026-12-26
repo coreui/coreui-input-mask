@@ -70,7 +70,7 @@ const same = (a: Applied, b: Applied) =>
 })
 export class InputMaskDirective implements ControlValueAccessor, DoCheck, OnDestroy {
   /**
-   * The pattern, a kind made by `listMask`, `numberMask` or `regexpMask`, or either with options (`tokens` and `maskPlaceholder` for a pattern only). An empty value removes the mask.
+   * The pattern, a kind made by `dateMask`, `listMask`, `numberMask` or `regexpMask`, or either with options (`tokens` and `maskPlaceholder` for a pattern only). An empty value removes the mask.
    */
   readonly cInputMask = input<InputMaskConfig | MaskKind | string | null>()
   /**

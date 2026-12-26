@@ -4,9 +4,9 @@
     "module": "nodenext",
     "moduleResolution": "nodenext",
     "lib": ["ES2022", "DOM"],
-    "types": ["@coreui/input-mask/global", "@coreui/input-mask/global-number"],
+    "types": ["@coreui/input-mask/global", "@coreui/input-mask/global-date", "@coreui/input-mask/global-number"],
     "strict": true,
     "noEmit": true
   },
-  "files": ["global-number.ts"]
+  "files": ["global-date.ts", "global-number.ts"]
 }

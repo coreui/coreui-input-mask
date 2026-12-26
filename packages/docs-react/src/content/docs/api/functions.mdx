@@ -20,10 +20,11 @@ unformat('+48 123 456 789', '+48 000 000 000') // '123456789'
 <Api data={Functions} />
 
 `format` and `unformat` take a pattern, a compiled mask or a mask made by
-`listMask`, `numberMask` or `regexpMask`; `createState`, `createStateFromRaw`
-and `applyEdit` take the result of `compileMask` or such a mask. See
-[Lists & regular expressions](/guides/lists/) and
-[Numbers & currency](/guides/numbers/). `format` reads its first argument as
+`dateMask`, `listMask`, `numberMask` or `regexpMask`; `createState`,
+`createStateFromRaw` and `applyEdit` take the result of `compileMask` or such a
+mask. See [Lists & regular expressions](/guides/lists/),
+[Numbers & currency](/guides/numbers/) and [Dates & times](/guides/dates/).
+`format` reads its first argument as
 text, so give the raw value of a number to `createStateFromRaw`: with a
 `de-DE` number mask, `format('1.234', mask)` reads `1.234` as 1234.
 `applyEdit` takes one edit:

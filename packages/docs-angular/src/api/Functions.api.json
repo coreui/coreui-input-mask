@@ -21,7 +21,15 @@
       "name": "compileMask",
       "type": "((pattern: string, options?: MaskOptions) => Mask) & ((pattern: string | MaskKind, options?: MaskOptions) => MaskKind | Mask)",
       "default": null,
-      "description": "Compiles a pattern once for the functions that take a mask. A kind made by `listMask`, `numberMask` or `regexpMask` is checked and returned as it is.",
+      "description": "Compiles a pattern once for the functions that take a mask. A kind made by `dateMask`, `listMask`, `numberMask` or `regexpMask` is checked and returned as it is.",
+      "since": null,
+      "deprecated": null
+    },
+    {
+      "name": "dateMask",
+      "type": "(options: DateMaskOptions) => MaskKind",
+      "default": null,
+      "description": "Masks a field as a date, a time or both, in numbers and in the order the format gives.",
       "since": null,
       "deprecated": null
     },

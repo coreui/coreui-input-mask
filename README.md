@@ -5,8 +5,8 @@ behavior to an `<input>` you already have: no wrapper component, no extra DOM,
 no CSS, no dependencies.
 
 Fixed patterns, a list of patterns, a regular expression for the whole value,
-numbers and currency amounts, with a React hook, a Vue composable and directive
-and an Angular directive.
+numbers and currency amounts, dates and times, with a React hook, a Vue
+composable and directive and an Angular directive.
 
 | Package | For |
 | --- | --- |
@@ -70,6 +70,18 @@ mask.raw       // '1234.5', an exact decimal string
 mask.setRaw(price.pad(mask.raw)) // the field shows '$1,234.50'; the library never pads on its own
 ```
 
+Dates and 24-hour times, in the order you choose:
+
+```js
+import { createMask, dateMask } from '@coreui/input-mask'
+
+const mask = createMask(input, dateMask({ format: 'dd/MM/yyyy', max: '2026-12-31' }))
+
+mask.formatted // '01/02/2026' once the user has typed 1/2/2026 or pasted 2026-02-01
+mask.raw       // '2026-02-01'
+mask.complete  // true; false for 31/02/2026, which stays in the field as typed
+```
+
 ## Data attributes
 
 Put the pattern in an attribute and load one file:
@@ -85,7 +97,7 @@ Replace `VERSION` with the release you use. The file masks every `<input>` that
 carries `data-coreui-input-mask` once the document is parsed, wherever the
 script tag stands and also with `defer` or `async`. It adds one global,
 `CoreUIInputMask`, with the same functions as the package except
-`numberMask`, which comes in a file of its own (below):
+`numberMask` and `dateMask`, which come in files of their own (below):
 
 ```js
 document.querySelector('form').addEventListener('submit', () => {
@@ -117,28 +129,30 @@ exports of the package.
   goes on; a field whose new pattern is refused keeps its old mask.
 - A field whose mask your code, or a React, Vue or Angular adapter, created
   first is left alone: do not put the attribute on those.
-- Custom tokens, a list of patterns, a regular expression and a number are not
-  read from attributes; use `createMask`. `numberMask` comes in a second file,
+- Custom tokens, a list of patterns, a regular expression, a number and a date
+  are not read from attributes; use `createMask`. `numberMask` comes in
   `dist/coreui-input-mask-number.min.js`, with the global
-  `CoreUIInputMaskNumber`; load it before or after the main file.
+  `CoreUIInputMaskNumber`, and `dateMask` in `dist/coreui-input-mask-date.min.js`,
+  with `CoreUIInputMaskDate`; load them before or after the main file.
 - Loading the file twice, or next to a bundle that has the library, does not
   mask a field twice.
 
-The classic files define the two globals; the `.esm.min.js` modules define
+The classic files define the globals; the `.esm.min.js` modules define
 none. Your own scripts can take the types of the globals from the package, at
 the version of the files you load:
 
 ```js
 /// <reference types="@coreui/input-mask/global" />
 /// <reference types="@coreui/input-mask/global-number" />
+/// <reference types="@coreui/input-mask/global-date" />
 ```
 
 The same names can go into `compilerOptions.types` of a `tsconfig.json` or
 `jsconfig.json`. On TypeScript 5 that list also stops the `@types` packages
 that load by themselves, so list those too; with `typeRoots` set only the
-reference finds them. Take `global-number` only when your pages load
-`dist/coreui-input-mask-number.min.js`: a reference in one file declares the
-global for the whole project. Both are types only, with nothing to import, and
+reference finds them. Take `global-number` and `global-date` only when your
+pages load the file of that name: a reference in one file declares the
+global for the whole project. All three are types only, with nothing to import, and
 resolve through the package's `exports`, which `moduleResolution` `node16`,
 `nodenext` and `bundler` read.
 

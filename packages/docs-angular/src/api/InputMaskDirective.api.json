@@ -5,7 +5,7 @@
       "name": "cInputMask",
       "type": "string | MaskKind | InputMaskConfig | null",
       "default": null,
-      "description": "The pattern, a kind made by `listMask`, `numberMask` or `regexpMask`, or either with options (`tokens` and `maskPlaceholder` for a pattern only). An empty value removes the mask.",
+      "description": "The pattern, a kind made by `dateMask`, `listMask`, `numberMask` or `regexpMask`, or either with options (`tokens` and `maskPlaceholder` for a pattern only). An empty value removes the mask.",
       "since": null,
       "deprecated": null
     },

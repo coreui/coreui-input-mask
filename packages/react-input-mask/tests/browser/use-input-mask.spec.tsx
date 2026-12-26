@@ -1,5 +1,7 @@
 import { CFormInput } from '@coreui/react'
-import { type MaskState, listMask, numberMask } from '@coreui/input-mask'
+import {
+ type MaskState, dateMask, listMask, numberMask
+} from '@coreui/input-mask'
 import {
   type ComponentProps,
   Fragment,
@@ -22,6 +24,8 @@ import { type UseInputMaskOptions, useInputMask } from '../../src/index.ts'
 const PHONE = '+48 000 000 000'
 const TAX = listMask(['000.000.000-00', '00.000.000/0000-00'])
 const AMOUNT = numberMask({ currency: 'USD' })
+const DAY = dateMask({ format: 'dd/MM/yyyy' })
+const US_DAY = dateMask({ format: 'MM/dd/yyyy' })
 const UP_TO_100 = numberMask({ max: 100 })
 const UP_TO_10 = numberMask({ max: 10 })
 let root: Root | undefined
@@ -76,6 +80,23 @@ describe('useInputMask', () => {
     await type(input, '6')
 
     expect(input.value).toBe('$1,234.56')
+  })
+
+  it('K7 T8 T13 takes a date kind, keeps the date when the format changes and types into the new one', async () => {
+    const seen: string[] = []
+    const report = (state: MaskState) => seen.push(`${state.formatted}|${state.raw}|${state.complete}`)
+    const input = render(<Field mask={DAY} defaultValue="1/2/2026" onValueChange={report} />)
+
+    await expect.poll(() => seen).toEqual(['01/02/2026|2026-02-01|true'])
+
+    render(<Field mask={US_DAY} defaultValue="1/2/2026" onValueChange={report} />)
+    await expect.poll(() => seen.at(-1)).toBe('02/01/2026|2026-02-01|true')
+
+    input.focus()
+    input.select()
+    await userEvent.keyboard('5/')
+    expect(input.value).toBe('05/')
+    await expect.poll(() => seen.at(-1)).toBe('05/|-05-|false')
   })
 
   it('A1 masks the input its ref is put on and formats the default value', async () => {

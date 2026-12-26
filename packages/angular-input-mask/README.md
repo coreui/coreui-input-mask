@@ -30,7 +30,7 @@ any other directive that styles it. The input has to be of type `text`,
 
 | Input | Type | Default | |
 | --- | --- | --- | --- |
-| `cInputMask` | `string \| MaskKind \| { mask, tokens?, maskPlaceholder? } \| null` | | The pattern, a mask made by `listMask`, `numberMask` or `regexpMask`, or either with options (`tokens` and `maskPlaceholder` for a pattern only). An empty value removes the mask. |
+| `cInputMask` | `string \| MaskKind \| { mask, tokens?, maskPlaceholder? } \| null` | | The pattern, a mask made by `dateMask`, `listMask`, `numberMask` or `regexpMask`, or either with options (`tokens` and `maskPlaceholder` for a pattern only). An empty value removes the mask. |
 | `cInputMaskModel` | `'raw' \| 'formatted'` | `'raw'` | What the form control holds. |
 
 ```html

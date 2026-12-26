@@ -33,6 +33,10 @@ are data: `+41` gives `+48 41`.
 
 A pattern with no token, or one that ends in a lone `\`, throws a `TypeError`.
 
+A pattern counts characters and does not know what they mean: `00/00/0000` takes
+`99/99/9999`. For a date that has to exist, use
+[`dateMask`](/guides/dates/).
+
 ## Custom tokens
 
 `tokens` adds or replaces token characters. A token is a regular expression

@@ -226,7 +226,7 @@ export default [
   {
     files: ['packages/docs/src/content/docs/snippets/**/*.js'],
     languageOptions: {
-      globals: { CoreUIInputMask: 'readonly', CoreUIInputMaskNumber: 'readonly' }
+      globals: { CoreUIInputMask: 'readonly', CoreUIInputMaskDate: 'readonly', CoreUIInputMaskNumber: 'readonly' }
     }
   },
   {

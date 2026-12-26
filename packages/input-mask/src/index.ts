@@ -1,3 +1,5 @@
+export { dateMask } from './date.ts'
+export type { DateMaskOptions } from './date.ts'
 export type { MaskKind } from './kind.ts'
 export { listMask } from './list.ts'
 export { compileMask } from './mask.ts'

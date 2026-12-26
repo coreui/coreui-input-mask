@@ -17,12 +17,14 @@ import {
  afterEach, describe, expect, it, vi
 } from 'vitest'
 import { cdp, server, userEvent } from 'vitest/browser'
-import { listMask, numberMask } from '@coreui/input-mask'
+import { dateMask, listMask, numberMask } from '@coreui/input-mask'
 import { type VueInputMaskOptions, useInputMask, vInputMask } from '../../src/index.ts'
 
 const PHONE = '+48 000 000 000'
 const TAX = listMask(['000.000.000-00', '00.000.000/0000-00'])
 const AMOUNT = numberMask({ maximumFractionDigits: 2 })
+const DAY = dateMask({ format: 'dd/MM/yyyy' })
+const US_DAY = dateMask({ format: 'MM/dd/yyyy' })
 const UP_TO_100 = numberMask({ max: 100 })
 const UP_TO_10 = numberMask({ max: 10 })
 let app: App | undefined
@@ -83,6 +85,28 @@ describe('number', () => {
     await type(input, '1234,5')
 
     expect(input.value).toBe('1,234.5')
+  })
+})
+
+describe('date', () => {
+  it('K7 T8 T13 the directive takes a bare date kind and keeps the date when the format changes', async () => {
+    const current = shallowRef(DAY)
+    const host = await mount(defineComponent(() => () => withDirectives(h('input'), [[vInputMask, current.value]])))
+    const input = host.querySelector('input')!
+
+    await type(input, '1/2/2026')
+
+    expect(input.value).toBe('01/02/2026')
+
+    current.value = US_DAY
+    await nextTick()
+
+    expect(input.value).toBe('02/01/2026')
+
+    input.select()
+    await userEvent.keyboard('5/')
+
+    expect(input.value).toBe('05/')
   })
 })
 

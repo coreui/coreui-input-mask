@@ -56,7 +56,7 @@ export const tokenAt = (mask: Mask, index: number): Token =>
 const stateless = (test: RegExp) => new RegExp(test.source, test.flags.replace(/[gy]/g, ''))
 
 /**
- * Compiles a pattern once for the functions that take a mask. A kind made by `listMask`, `numberMask` or `regexpMask` is checked and returned as it is.
+ * Compiles a pattern once for the functions that take a mask. A kind made by `dateMask`, `listMask`, `numberMask` or `regexpMask` is checked and returned as it is.
  * @param pattern The pattern, or a kind.
  * @param options `tokens` and `maskPlaceholder`; a kind takes them in its own factory.
  * @returns The compiled mask, or the kind.

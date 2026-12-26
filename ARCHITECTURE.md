@@ -11,9 +11,9 @@
 This file is the behavior contract. Most rules have a spec in a package's
 `tests` with the rule's number in its title, and a behavior change starts with
 a change here. The first release covers fixed patterns, a list of fixed
-patterns and a regular expression for the whole value (section 13), and numbers
-and currency amounts (section 14): no optional or repeating sections, dates,
-functions as masks, eager literals or overwrite mode.
+patterns and a regular expression for the whole value (section 13), numbers
+and currency amounts (section 14), and dates and times (section 15): no optional
+or repeating sections, functions as masks, eager literals or overwrite mode.
 
 ## 1. Pattern
 
@@ -357,8 +357,16 @@ pressing either key removes nothing (E5).
   and typing act on it as on the masked text: `+48 412 345 678` written, Delete
   at 3 removes `4` and leaves the caret at 3. In any other written text an
   offset goes where the text reader puts it, after the raw characters before it
-  (the caret after `x` in `12x34` goes after `2`). Backspace or Delete with a
-  collapsed selection removes the raw character E6 or E7 removes, also next to
+  (the caret after `x` in `12x34` goes after `2`), and a selection of the whole
+  written text is the whole value. Where the reader puts the parts in another
+  order (T11), a range of the written text can come out backwards or take in
+  characters that were not in it. A range that ends before it starts, or that
+  would hold more raw characters than were selected and one more (the zero of
+  T4), is only its end: Backspace after the `T` of a written
+  `2026-12-10T09:30` in `dd/MM/yyyy HH:mm` removes one digit
+  (`10/12/202 09:30`), and on `10T09:30` it removes nothing.
+  Backspace or Delete with a collapsed selection whose range is empty after that
+  removes the raw character E6 or E7 removes, also next to
   a written character the mask does not show: Backspace after the `x` of a
   written `12x34` in `00-00` removes `2` (`13-4`). A page that writes the
   element's value calls `sync()` after it, so the field shows the text the mask
@@ -756,13 +764,15 @@ Forms talk to the mask and not to the field.
   `initInputMasks()` when the document is parsed, at once when it already is,
   and does nothing without a document. The main entry does not scan.
 - I7. **Script-tag build.** `dist/coreui-input-mask.min.js` is the main entry,
-  without `numberMask`, plus `auto` as one classic script with the global
+  without `dateMask` and `numberMask`, plus `auto` as one classic script with the global
   `CoreUIInputMask`; `dist/coreui-input-mask.esm.min.js` is the same as one
   module. `numberMask` comes in its own pair, `dist/coreui-input-mask-number.min.js`
   with the global `CoreUIInputMaskNumber` and
-  `dist/coreui-input-mask-number.esm.min.js`, so a page without numbers does not
-  load them. A number kind from that file works in the
-  main file's functions whichever loads first (K1, I8); both files have to be of
+  `dist/coreui-input-mask-number.esm.min.js`, and `dateMask` in
+  `dist/coreui-input-mask-date.min.js` with the global `CoreUIInputMaskDate` and
+  `dist/coreui-input-mask-date.esm.min.js`, so a page without numbers or dates
+  does not load them. A kind from these files works in the
+  main file's functions whichever loads first (K1, I8); the files have to be of
   the same version. `unpkg` and `jsdelivr` in `package.json` name the main
   classic file.
 - I8. **Several copies.** The instances and the mark of a scanned field are
@@ -775,10 +785,11 @@ Forms talk to the mask and not to the field.
 - I9. **Types of the globals.** `@coreui/input-mask/global` declares the global
   `CoreUIInputMask` as the exports of the main script-tag file, read-only
   because the file defines them as getters, and
-  `@coreui/input-mask/global-number` declares `CoreUIInputMaskNumber` the same
-  way for the number file; the `.esm.min.js` modules define no global. They are
-  two entries, so a project that loads only the main file does not see
-  `CoreUIInputMaskNumber` as declared. They carry types only: a project takes
+  `@coreui/input-mask/global-number` and `@coreui/input-mask/global-date` declare
+  `CoreUIInputMaskNumber` and `CoreUIInputMaskDate` the same way for the number
+  and the date file; the `.esm.min.js` modules define no global. They are
+  separate entries, so a project that loads only the main file does not see
+  the other two as declared. They carry types only: a project takes
   them with `/// <reference types="…" />` or `compilerOptions.types`, and
   nothing is imported at run time. A declaration holds for the whole project,
   not for the file that references it. They resolve through `exports`, which
@@ -797,12 +808,12 @@ createMask(pin, { mask: regexpMask({ accept: /\d{0,4}/, complete: /\d{4}/ }) })
 
 Everywhere a mask is taken (`createMask`, `update`, the pure API, the adapters)
 it may be a pattern string or a **kind** made by
-`listMask`, `regexpMask` or `numberMask` (section 14); the pure API also takes a
+`listMask`, `regexpMask`, `numberMask` (section 14) or `dateMask` (section 15); the pure API also takes a
 compiled pattern, as before. Attributes take a pattern only (I1): a kind is set from script.
 
-- K1. **A kind carries its own operations.** `listMask`, `regexpMask` and
-  `numberMask` return read-only objects with `type` (`'list'`, `'regexp'`,
-  `'number'`), `version: 1` and the operations the engine calls; a compiled
+- K1. **A kind carries its own operations.** `listMask`, `regexpMask`,
+  `numberMask` and `dateMask` return read-only objects with `type` (`'list'`,
+  `'regexp'`, `'number'`, `'date'`), `version: 1` and the operations the engine calls; a compiled
   pattern has `type: 'pattern'`. The shared entry points (`createMask`, the
   pure API, the declarative layer) depend only on fixed patterns and on
   calling those operations, so a bundle holds the code of a kind only when it
@@ -1294,3 +1305,145 @@ sign included when selected.
   `Intl`'s percent style (a percentage is a `suffix`), compact and scientific
   notation, rounding, stepping with arrow keys or the wheel, a typed value
   (`Number`, `BigInt`) on the state, numbers in attributes (I1).
+
+## 15. Dates and times
+
+```js
+import { createMask, dateMask } from '@coreui/input-mask'
+
+createMask(born, { mask: dateMask({ format: 'dd/MM/yyyy', max: '2026-12-31' }) })
+createMask(start, { mask: dateMask({ format: 'HH:mm' }) })
+```
+
+`dateMask(options)` makes a kind (section 13: K1 to K7 apply) of `type: 'date'`:
+Gregorian dates and 24-hour times in numbers. The day, the month and the year
+each hold their own digits, and no edit moves a digit from one to another.
+
+### Options
+
+- T1. **`format`**, required: `yyyy`, `MM`, `dd`, `HH`, `mm`, `ss` in any order,
+  each at most once, with a separator between any two. A letter that is not a
+  part of a token throws `TypeError` (`DD/MM/YYYY`, `d/M/yy`), so a format of
+  another library is not taken for literals; `\` before a letter makes it a part
+  of the separator (`yyyy-MM-dd\THH:mm`). So do a digit in a separator, a
+  format that begins with one, and one that leaves out a unit between two others
+  (`dd/yyyy`, `HH:ss`). Text after the last token (`dd.MM.yyyy.`,
+  `yyyy\年MM\月dd\日`) is the separator after the last section.
+- T2. **`min`, `max`**, optional and inclusive: strings written like a complete
+  `raw` of the format (T5). One of another shape, one that is not a real date or
+  time, and `min` later than `max` throw `TypeError`.
+
+### Value and text
+
+- T3. **Sections.** Each token is a section that holds from none to all of its
+  digits (four for `yyyy`, two for the others).
+- T4. **`formatted`** is the sections in the order of the format with their
+  separators, up to the last one that holds a digit. An empty or short section
+  before it stays where it is: `16//2019`, `1/05/2019`. The separator after the
+  last digit is shown only when the user typed it (T8), like a typed literal
+  (S6); the one after the last section as soon as that section is full (S2). No
+  digit gives `''`.
+- T5. **`raw`** is the same sections in ISO order: year, month and day joined by
+  `-`, `T`, then hour, minute and second joined by `:`, with only the sections the
+  format has. For a day, a month, a time and a day with a time a complete value is
+  what `<input type="date">`, `month`, `time` and `datetime-local` hold:
+  `2019-05-16`, `2019-05`, `09:30`, `2019-05-16T09:30`. In an unfinished one short
+  and empty sections stay so (`16/0` is `-0-16`, `9` in `HH:mm` is `9:`); no digit
+  gives `''`.
+- T6. **`complete`**: every section is full, the date exists (a year from 0001,
+  leap years; `29/02` without a year counts), the time is at most 23:59:59, and
+  `raw` is within `min` and `max`. Nothing else tells about a problem: no digit
+  is refused, changed or moved because the date is impossible or out of range
+  (`31/02/2026`, `12:60`, a month `13`), so the other sections can still be
+  corrected. The value of a finished field that is not `complete` has as many
+  characters as one that is.
+
+### Edits
+
+- T7. **A digit** goes into the section of the caret, at the caret; with the caret
+  at the end of a full section, into the next one at its start. A full section
+  takes none: rejected (E2). ASCII, full-width, Arabic-Indic and extended
+  Arabic-Indic digits are taken and shown in ASCII. A digit never brings a zero
+  with it: `4` stays `4` and `930` in `HH:mm` is `93:0`.
+- T8. **A separator** is any of `/ . - : ,`, white space and the characters of the
+  format's own separator there, in either width (`（` or `(`) and any white space
+  for a space. With the caret at the end of a section, a two-digit section that
+  holds one digit gets a zero in front (`1/` shows `01/`, `0:` shows `00:`), a
+  full one stays as it is, and the caret goes past the separator, which stays in
+  the field when nothing follows it. After the last section it only adds the zero,
+  or passes the text the format ends with. Anywhere else, and after a short year,
+  it is rejected; a further character of a separator of several (the space of
+  `dd. MM. yyyy`) typed right after it is accepted without a change.
+- T9. **Text** (a paste, a drop, an insertion longer than one code point) into an
+  empty field or over the whole value is read by T11; so is one over a range that
+  starts at 0 and holds every digit. Elsewhere it is typed character by character
+  (T7, T8) from the place where the range began, also when that section held the
+  only digits (`2027` over the year of `//2026` gives `//2027`), except that a
+  space it begins or ends with is passed over where it separates nothing. Either
+  way all of it is taken or the edit is rejected. A range that is replaced loses
+  its digits section by section; a separator that ends no section there (a space
+  over the whole month) replaces nothing.
+- T10. **Removal.** E4 to E7 per section: the digits after a removed one move only
+  within its section. Backspace right after a separator removes the last digit of
+  the section before it, and in an empty section the nearest digit before the
+  caret, as E6 does over literals (`16//2019` with the caret in the month gives
+  `1//2019`); the separator the user typed after the last digit is
+  removed first, and any removal of a digit removes it too (E11). Example,
+  `16/05/2019`:
+
+  | caret `p` | Backspace → `formatted`, caret | Delete → `formatted`, caret |
+  | --- | --- | --- |
+  | 0 | nothing | `6/05/2019`, 0 |
+  | 2 | `1/05/2019`, 1 | `16/5/2019`, 2 |
+  | 3 | `1/05/2019`, 1 | `16/5/2019`, 3 |
+  | 10 | `16/05/201`, 9 | nothing |
+
+  Undo and redo are K2: after `1/` shows `01/`, undo gives `1`.
+
+### Readers
+
+- T11. **Text reader** (T9, `setValue`, an initial value, a form reset, a value
+  written from outside, `createState`, `format`). White space at both ends and
+  around a separator and bidi marks are dropped. The text is read whole, or not
+  at all, as the first of these that fits:
+  1. The field's own text with an empty section before the last digit
+     (`16//2019`), as it stands.
+  2. The order of the format with any separators of T8, up to any section; a `-`
+     before minutes or seconds only when the format has it there, because
+     `09:30-05` is a time zone. A separator may be missing after a full section,
+     so digits alone are read as if typed (`16052019`, `1605`). A two-digit
+     section with one digit gets a zero in front when a separator follows it, and
+     as the last section of the format also when a separator comes before it
+     (`1/2/2026`, `2026-1-2`, `9:5`); a year only ends a text when it is short
+     (`31.12.26` is `31/12/26`, not complete). A separator at the end is not kept.
+  3. A complete `raw` (T5), with `T` or a space between the date and the time.
+  4. Any other text of the field itself (a short year before other sections).
+
+  The order is never guessed: `12/31/2026` in `dd/MM/yyyy` is shown as it is and
+  is not complete, and `05-12` in `dd-MM` is the 5th of December although it is
+  also a `raw`. A letter, a sign, a time or a time zone the format does not have
+  (`2026-12-31T09:30:00Z`, `9:30 PM`) makes the text unreadable: an edit is
+  rejected, and a whole value gives an empty field. The caret keeps its place in
+  its section (K7): after the same digits, or at the start of the section when it
+  stood there. In a `raw` read in another order that is the section it was in, so
+  the end of `2026-12-31` is the end of the day. A text read without a caret, and
+  a pasted one, puts it at the end.
+- T12. **Formatted reader** (D4, `unformat`). A text that begins with the previous
+  one and has the caret at its end is an insertion of the rest at the end (T7,
+  T8). Otherwise, and when that insertion is rejected, it is read by the
+  separators of the format, and short sections stay short. One with fewer
+  separators than the previous text, the one at the end of the format included, is
+  read only when that text begins with it (`12:30:45` to `12:30`, not to `12:45`,
+  which would make minutes of the seconds). A text these separators do not fit is
+  read by T11 when it has a digit for every place (a birthday a password manager
+  writes as `1990-05-16` over another date). Anything else gives `previous`, and
+  without it an empty value.
+- T13. **Data reader** (`setRaw`, `createStateFromRaw`, `update`): what T5 can
+  give, and nothing else (`2026-12-31T09:30` in a date field is empty). A new
+  format with the same units keeps the value: `31/12/2026` becomes `12/31/2026`.
+- T14. **Screen readers.** The mask announces nothing, as for patterns, and does
+  not tell the page why a full value is not `complete`: compare `raw` with your
+  bounds. Not measured with a screen reader.
+- T15. **Not in this release:** a two-digit year, a 12-hour clock, names of
+  months, a guide (K4), a `locale` option, changing a section with the arrow
+  keys, a format in attributes (I1).
