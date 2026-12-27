@@ -31,8 +31,9 @@ useInputMask(field, {
 `field` may hold an input, an element that contains one, or a component. A
 component is resolved through the input it exposes as `inputRef`, otherwise
 through its root element. A component that renders several root nodes and
-exposes nothing, such as `CFormInput` from `@coreui/vue` 5 without a floating
-label, needs an element around it or `resolveElement`:
+exposes nothing, such as `CFormInput` from `@coreui/vue` before 5.12.0 or
+`@coreui/vue-pro` before 5.24.0, needs an element around it or
+`resolveElement`:
 
 ```vue
 <div ref="field">

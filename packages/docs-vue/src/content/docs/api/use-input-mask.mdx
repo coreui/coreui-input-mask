@@ -27,8 +27,8 @@ the displayed text is in the field and in its `v-model`.
   searched in the same way.
 
 A component that renders several root nodes and exposes nothing, such as
-`CFormInput` from `@coreui/vue` 5 without a floating label, needs an element
-around it or `resolveElement`:
+`CFormInput` from `@coreui/vue` before 5.12.0 or `@coreui/vue-pro` before
+5.24.0, needs an element around it or `resolveElement`:
 
 ```vue
 <div ref="field">
