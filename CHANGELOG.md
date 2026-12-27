@@ -5,7 +5,7 @@ The four packages (`@coreui/input-mask`, `@coreui/react-input-mask`,
 `@coreui/vue-input-mask`, `@coreui/angular-input-mask`) are versioned and
 released together.
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2026-12-27)
 
 First release.
 
