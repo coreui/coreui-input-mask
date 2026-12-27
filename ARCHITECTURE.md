@@ -616,8 +616,8 @@ useInputMask(field, { mask: '+48 000 000 000', onValueChange, onReject })
   searched for its first input of a supported type (D1). A component instance
   is resolved through what it makes public: the input it exposes as `inputRef`,
   otherwise its root element. A component that renders several root nodes and
-  exposes nothing (CoreUI's `CFormInput` of the 5.x line without a floating
-  label) has no element to start from: put the ref on an element around it or
+  exposes nothing (CoreUI's `CFormInput` before `@coreui/vue` 5.12.0 and
+  `@coreui/vue-pro` 5.24.0) has no element to start from: put the ref on an element around it or
   pass `resolveElement(target)`, which replaces the lookup. Vue's internals are
   not read. Nothing found → no mask.
 - V5. **`v-model`.** The model holds the text the field displays; the raw value
