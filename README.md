@@ -101,17 +101,17 @@ mask.complete  // true; false for 31/02/2026, which stays in the field as typed
 Put the pattern in an attribute and load one file:
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/@coreui/input-mask@VERSION/dist/coreui-input-mask.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@coreui/input-mask@0.1.0/dist/coreui-input-mask.min.js"></script>
 
 <input id="phone" type="tel" data-coreui-input-mask="+48 000 000 000">
 <input data-coreui-input-mask="00/00/0000" data-coreui-input-mask-placeholder="_">
 ```
 
-Replace `VERSION` with the release you use. The file masks every `<input>` that
-carries `data-coreui-input-mask` once the document is parsed, wherever the
-script tag stands and also with `defer` or `async`. It adds one global,
-`CoreUIInputMask`, with the same functions as the package except
-`numberMask` and `dateMask`, which come in files of their own (below):
+The file masks every `<input>` that carries `data-coreui-input-mask` once the
+document is parsed, wherever the script tag stands and also with `defer` or
+`async`. It adds one global, `CoreUIInputMask`, with the same functions as the
+package except `numberMask` and `dateMask`, which come in files of their own
+(below):
 
 ```js
 document.querySelector('form').addEventListener('submit', () => {

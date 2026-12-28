@@ -41,13 +41,12 @@ regular expression, `numberMask()` for numbers and currency amounts and
 ## Script tag
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/@coreui/input-mask@VERSION/dist/coreui-input-mask.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@coreui/input-mask@0.1.0/dist/coreui-input-mask.min.js"></script>
 
 <input type="tel" data-coreui-input-mask="+48 000 000 000">
 ```
 
-Replace `VERSION` with the release you use. With a bundler,
-`import '@coreui/input-mask/auto'` starts the same scan.
+With a bundler, `import '@coreui/input-mask/auto'` starts the same scan.
 
 ## Pattern
 
