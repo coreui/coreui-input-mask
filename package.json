@@ -18,7 +18,7 @@
     "release:publish": "npm run build && npm publish --workspace @coreui/input-mask && npm publish --workspace @coreui/react-input-mask && npm publish --workspace @coreui/vue-input-mask && npm publish ./packages/angular-input-mask/dist",
     "size": "npm run size --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
-    "test-docs-api": "node --test scripts/docs-api.test.mjs"
+    "test-docs-api": "node --test scripts/*.test.mjs"
   },
   "repository": {
     "type": "git",
